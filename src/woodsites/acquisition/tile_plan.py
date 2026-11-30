@@ -10,7 +10,8 @@ The way from a polygon to its tiles has two steps:
 Each tile also gets the federal state it is fetched from and the sites it was
 planned for.
 
-The last three functions compare a plan with the tiles already stored.
+The last functions compare a plan with the tiles already stored and sum up
+the result (summarise_plan).
 
 This file reads no file and asks no server. It gets a list of polygons and
 gives back a plan. Where the polygons come from is decided elsewhere (see
@@ -22,7 +23,7 @@ from typing import TypedDict
 from osgeo import ogr
 
 from woodsites.acquisition import grid
-from woodsites.acquisition.domain import Polygon, StateMismatch, Tile
+from woodsites.acquisition.domain import Polygon, RunReport, StateMismatch, Tile
 
 # Make GDAL stop with an error where a problem happens (see acquisition/polygon_file.py).
 ogr.UseExceptions()
@@ -211,3 +212,35 @@ def stored_not_planned(plan: dict[str, Tile], stored: dict[str, str]) -> list[st
     Output: the tile ids, sorted. They are reported, never deleted.
     """
     return sorted(tile_id for tile_id in stored if tile_id not in plan)
+
+
+def summarise_plan(polygons: list[Polygon], plan: dict[str, Tile],
+                   stored: dict[str, str]) -> RunReport:
+    """Sum up a plan and its comparison with the store, for the coordinator.
+
+    Input:  polygons - the polygons the plan was made from.
+            plan     - tile id -> Tile, from plan_tiles.
+            stored   - tile id -> state, from the image store.
+    Output: the RunReport: counts per state, tiles to fetch, mismatches, and
+            stored tiles no longer planned.
+    """
+    planned_per_state: dict[str, int] = {}
+    for tile in plan.values():
+        planned_per_state[tile.land] = planned_per_state.get(tile.land, 0) + 1
+    to_fetch = tiles_to_fetch(plan, stored)
+    # Every planned state appears, also with 0, so a summary can show all of them.
+    to_fetch_per_state = {land: 0 for land in planned_per_state}
+    for tile_id in to_fetch:
+        to_fetch_per_state[plan[tile_id].land] += 1
+    return RunReport(
+        polygons=len(polygons),
+        sites=len({polygon.site_id for polygon in polygons if polygon.site_id != ""}),
+        planned=len(plan),
+        planned_per_state=dict(sorted(planned_per_state.items())),
+        stored_total=len(stored),
+        already_stored=len(plan) - len(to_fetch),
+        to_fetch=tuple(to_fetch),
+        to_fetch_per_state=dict(sorted(to_fetch_per_state.items())),
+        state_mismatches=tuple(state_mismatches(plan, stored)),
+        stored_not_planned=tuple(stored_not_planned(plan, stored)),
+    )

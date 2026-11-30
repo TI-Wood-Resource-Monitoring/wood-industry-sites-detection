@@ -40,9 +40,14 @@ class StandInStore:
 
     def __init__(self, stored):
         self.stored = stored
+        self.saved = []
 
     def stored_tiles(self):
         return dict(self.stored)
+
+    def save(self, geotiff):
+        self.saved.append(geotiff)
+        return f"saved {geotiff}"
 
 
 class NotASource:
@@ -127,6 +132,12 @@ def test_mismatch_and_not_planned_are_reported():
     assert report.to_fetch == ()
     assert report.state_mismatches == (StateMismatch(PLANNED[0], planned="Hessen", stored="Bayern"),)
     assert report.stored_not_planned == (grid.tile_id(99, 99),)
+
+
+def test_dry_run_saves_nothing():
+    store = StandInStore({})
+    ImageAcquisitionCoordinator(StandInPolygons(POLYGONS), store).run(dry_run=True)
+    assert store.saved == []
 
 
 def test_polygons_are_read_once():

@@ -19,7 +19,7 @@ import argparse
 import logging
 import sys
 
-from woodsites.acquisition.factory import create_coordinator
+from woodsites.acquisition.factory import chosen_archive, create_coordinator
 from woodsites.acquisition.file_image_store import ArchiveError
 from woodsites.acquisition.logging_setup import configure_logging
 from woodsites.acquisition.polygon_file import PolygonFileError
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     configure_logging(settings.log_file, settings.log_overwrite)
 
-    archive = settings.archive if args.real else settings.archive_scratch
+    archive = chosen_archive(settings, args.real)
     logger.info("start: dry run on the %s archive", "REAL" if args.real else "scratch")
     logger.info("polygon file: %s", settings.polygons_gpkg)
     logger.info("archive:      %s", archive)

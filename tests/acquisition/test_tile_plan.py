@@ -230,3 +230,22 @@ def test_empty_store_means_fetch_everything():
     assert tile_plan.tiles_to_fetch(plan, {}) == list(plan)
     assert tile_plan.state_mismatches(plan, {}) == []
     assert tile_plan.stored_not_planned(plan, {}) == []
+
+
+def test_summarise_plan():
+    """All counts of a run, worked out by one function (the coordinator only calls it)."""
+    shape = ogr.CreateGeometryFromWkt("POLYGON((0 0,1 0,1 1,0 0))")
+    polygons = [Polygon(new_id="S9001_L01", site_id="S9001", land="Hessen", shape=shape),
+                Polygon(new_id="S9001_L02", site_id="S9001", land="Hessen", shape=shape),
+                Polygon(new_id="S9002_L01", site_id="S9002", land="Bayern", shape=shape),
+                Polygon(new_id="X1", site_id="", land="Bayern", shape=shape)]
+    report = tile_plan.summarise_plan(polygons, invented_plan(), invented_store())
+    assert (report.polygons, report.sites, report.planned) == (4, 2, 3)
+    assert report.planned_per_state == {"Bayern": 1, "Hessen": 2}
+    assert report.stored_total == 3
+    assert report.already_stored == 2
+    assert report.to_fetch == (grid.tile_id(16, 30),)
+    assert report.to_fetch_per_state == {"Bayern": 0, "Hessen": 1}
+    assert report.state_mismatches == (
+        StateMismatch(tile_id=grid.tile_id(17, 30), planned="Bayern", stored="Thüringen"),)
+    assert report.stored_not_planned == (grid.tile_id(99, 99),)

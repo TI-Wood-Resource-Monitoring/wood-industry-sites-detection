@@ -12,7 +12,7 @@ was planned stays exactly as planned; a mistake cannot creep in later.
 RawImage is a picture as an image source delivers it, before it is
 georeferenced. StateMismatch and RunReport describe the result of a run.
 
-GeoTIFF (the finished georeferenced picture) follows in build step R7.
+GeoTIFF is a picture with its place on the ground, ready to be stored.
 """
 
 from dataclasses import dataclass
@@ -106,6 +106,27 @@ class RawImage:
     seconds: float
 
 
+# eq=False for the same reason as RawImage.
+@dataclass(frozen=True, eq=False)
+class GeoTIFF:
+    """A fetched picture with its place on the ground, ready to be stored.
+
+    Plain data, no file yet: writing the file is the image store's job.
+
+    raw          - the picture and where it came from
+    geotransform - (minx, pixel width, 0, maxy, 0, -pixel height): the top-left
+                   corner and the pixel size in metres; y counts downwards
+    epsg         - the coordinate system, 25832
+    empty_share  - share of empty (pure black or pure white) pixels, 0 to 1,
+                   rounded to four places
+    """
+
+    raw: RawImage
+    geotransform: tuple[float, float, float, float, float, float]
+    epsg: int
+    empty_share: float
+
+
 @dataclass(frozen=True)
 class StateMismatch:
     """A tile that is stored, but would now be planned for another state.
@@ -128,8 +149,10 @@ class RunReport:
     sites              - different sites among them
     planned            - tiles in the plan
     planned_per_state  - state -> number of planned tiles
-    already_stored     - planned tiles that are in the archive
-    to_fetch           - planned tiles not in the archive, in plan order
+    stored_total       - tiles in the store, planned or not
+    already_stored     - planned tiles that are in the store
+    to_fetch           - planned tiles not in the store, in plan order
+    to_fetch_per_state - state -> number of tiles to fetch (states with 0 included)
     state_mismatches   - stored tiles whose planned state differs
     stored_not_planned - stored tiles no polygon needs any more (kept, only reported)
 
@@ -140,7 +163,9 @@ class RunReport:
     sites: int
     planned: int
     planned_per_state: dict[str, int]
+    stored_total: int
     already_stored: int
     to_fetch: tuple[str, ...]
+    to_fetch_per_state: dict[str, int]
     state_mismatches: tuple[StateMismatch, ...]
     stored_not_planned: tuple[str, ...]

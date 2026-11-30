@@ -7,18 +7,34 @@ archive's memory: a tile counts as stored when it has a row there.
 
 A tile is never overwritten. A new flight means a new archive version.
 
+Saving is safe against a crash at any moment: the file is written under a
+temporary name (<id>.tif.part), renamed when complete, and only then gets its
+manifest row. A crash leaves at most a .part file, never a half tile and never
+a row without a file.
+
 This file is the first version of the agreement ImageStore in
 acquisition/coordinator.py. A later version could keep the same facts in a
 database instead of manifest.csv; the coordinator would not notice.
 
-State of the build (R4): only reading. Saving a tile (save) follows in R7.
+Roles (docs/oop-roles.md): FileImageStore is the repository; manifest_row is
+the mapper from the program's GeoTIFF to the manifest's columns.
 """
 
 import csv
+import hashlib
+import logging
 import re
 from pathlib import Path
 
-from woodsites.acquisition.states import STATES
+from osgeo import gdal, osr
+
+from woodsites.acquisition import grid
+from woodsites.acquisition.domain import GeoTIFF, Tile
+from woodsites.acquisition.states import STATES, state_code
+
+gdal.UseExceptions()
+
+logger = logging.getLogger(__name__)
 
 # Name of the table inside the archive folder.
 MANIFEST_NAME = "manifest.csv"
@@ -36,6 +52,18 @@ MANIFEST_COLUMNS = (
 
 # How a tile name looks (see grid.tile_id): f01_E<7 digits>_N<7 digits>.
 TILE_ID_PATTERN = re.compile(r"f01_E\d{7}_N\d{7}")
+
+# How the GeoTIFF files are written: exactly as the 630 tiles of the archive,
+# so that every tile can be read the same way. Tiled in blocks of 512 pixels,
+# compressed without loss (DEFLATE with PREDICTOR=2 suits photos).
+TIFF_OPTIONS = ["TILED=YES", "BLOCKXSIZE=512", "BLOCKYSIZE=512", "COMPRESS=DEFLATE",
+                "PREDICTOR=2", "PHOTOMETRIC=RGB", "INTERLEAVE=PIXEL"]
+# Smaller copies inside the file (1/2, 1/4, 1/8), so QGIS can draw it quickly.
+OVERVIEW_LEVELS = [2, 4, 8]
+
+# A tile with more empty pixels than this gets a note in the manifest.
+MOSTLY_EMPTY = 0.5
+MOSTLY_EMPTY_NOTE = "mostly empty - check"
 
 
 class ArchiveError(Exception):
@@ -94,11 +122,118 @@ def stored_from_rows(rows: list[dict[str, str]], source: str = MANIFEST_NAME) ->
     return stored
 
 
+def tile_file(tile: Tile) -> str:
+    """Where a tile lives inside the archive, as written in the column `file`.
+
+    Output: e.g. "HE/f01_E0524800_N5612400.tif" (state folder, forward slash,
+            as in the existing manifest).
+    """
+    return f"{state_code(tile.land)}/{tile.tile_id}.tif"
+
+
+def write_tiff(path: Path, geotiff: GeoTIFF) -> None:
+    """Write a GeoTIFF file, exactly as the tiles of the archive are written.
+
+    Input:  path    - the file to write (the .part name).
+            geotiff - pixels, georeference and where the picture came from.
+    Output: nothing.
+    """
+    raw = geotiff.raw
+    bands, height, width = raw.rgb.shape
+    dataset = gdal.GetDriverByName("GTiff").Create(str(path), width, height, bands,
+                                                   gdal.GDT_Byte, options=TIFF_OPTIONS)
+    dataset.SetGeoTransform(geotiff.geotransform)
+    system = osr.SpatialReference()
+    system.ImportFromEPSG(geotiff.epsg)
+    dataset.SetProjection(system.ExportToWkt())
+    for band in range(bands):
+        dataset.GetRasterBand(band + 1).WriteArray(raw.rgb[band])
+    # The same text tags as the archive's tiles (without the flight date).
+    dataset.SetMetadata({
+        "SOURCE": f"{raw.address} layer={raw.layer}",
+        "FETCHED_UTC": raw.fetched_utc,
+        "FORMAT": raw.image_format,
+        "TILE_ID": raw.tile.tile_id,
+        "LICENCE_NOTE": f"DOP20 {raw.tile.land}, see state open-data terms; attribution required",
+    })
+    dataset.BuildOverviews("AVERAGE", OVERVIEW_LEVELS)
+    dataset.FlushCache()
+    # Letting go of the dataset closes the file; only then is it complete.
+    dataset = None
+
+
+def file_sha256(path: Path) -> str:
+    """Checksum of a file: with it, a copy can later be proven identical."""
+    digest = hashlib.sha256()
+    with open(path, "rb") as file:
+        while True:
+            block = file.read(1024 * 1024)        # 1 MB at a time
+            if not block:
+                break
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def manifest_row(geotiff: GeoTIFF, file: str, size: int, sha256: str) -> dict[str, str]:
+    """The manifest row of a stored tile (the mapper: program data -> columns).
+
+    Input:  geotiff - the stored picture.
+            file    - its place in the archive (tile_file).
+            size    - file size in bytes.
+            sha256  - checksum of the file.
+    Output: column -> value as text, for all 27 columns, in the formats of the
+            existing rows (bounds in whole metres, seconds with one decimal,
+            empty share with up to four).
+
+    The program's neutral words become the manifest's WMS words here:
+    address -> wms_url, version -> wms_version, image_format -> format,
+    requests -> n_requests. The flight-date columns stay empty (not used).
+    """
+    raw = geotiff.raw
+    tile = raw.tile
+    minx, miny, maxx, maxy = tile.bounds
+    values = {
+        "tile_id": tile.tile_id,
+        "land": tile.land,
+        "site_ids": ";".join(tile.site_ids),
+        "minx": str(minx), "miny": str(miny), "maxx": str(maxx), "maxy": str(maxy),
+        "epsg": str(geotiff.epsg),
+        "native_epsg": str(STATES[tile.land]["native_epsg"]),
+        "px": str(raw.rgb.shape[2]),
+        "gsd_m": str(grid.PIXEL_SIZE_M),
+        "wms_url": raw.address,
+        "layer": raw.layer,
+        "wms_version": raw.version,
+        "format": raw.image_format,
+        "n_requests": str(raw.requests),
+        "fetched_utc": raw.fetched_utc,
+        "seconds": f"{raw.seconds:.1f}",
+        "file": file,
+        "bytes": str(size),
+        "sha256": sha256,
+        "leer_anteil": str(round(geotiff.empty_share, 4)),
+        "note": MOSTLY_EMPTY_NOTE if geotiff.empty_share > MOSTLY_EMPTY else "",
+    }
+    # Every column, in the manifest's order; the ones not filled above are empty.
+    return {column: values.get(column, "") for column in MANIFEST_COLUMNS}
+
+
+def append_row(manifest: Path, row: dict[str, str]) -> None:
+    """Add one row at the end of manifest.csv; write the header first if the file is new."""
+    new = not manifest.is_file()
+    with open(manifest, "a", newline="", encoding="utf-8") as file:
+        writer = csv.DictWriter(file, fieldnames=MANIFEST_COLUMNS)
+        if new:
+            writer.writeheader()
+        writer.writerow(row)
+
+
 class FileImageStore:
     """The archive folder with its manifest.csv, as an image store.
 
     Use:  store = FileImageStore(Path("path/to/archive"))
           stored = store.stored_tiles()
+          path = store.save(geotiff)
     """
 
     def __init__(self, archive: Path) -> None:
@@ -123,3 +258,35 @@ class FileImageStore:
         if not manifest.is_file():
             return {}
         return stored_from_rows(read_manifest(manifest), str(manifest))
+
+    def save(self, geotiff: GeoTIFF) -> Path:
+        """Store one tile: file and manifest row (see ImageStore).
+
+        Output: the path of the stored file.
+
+        Raises ArchiveError if the archive folder is missing, or if the tile is
+        stored already: a tile is never overwritten. A file without a manifest
+        row (a crash between rename and row) is reported, not repaired here.
+        """
+        tile = geotiff.raw.tile
+        # Also checks that the folder is there and the manifest is readable.
+        stored = self.stored_tiles()
+        if tile.tile_id in stored:
+            raise ArchiveError(f"{tile.tile_id} is stored already; a tile is never overwritten")
+        file = tile_file(tile)
+        final = self.archive / file
+        if final.exists():
+            raise ArchiveError(f"{final} exists but has no row in {MANIFEST_NAME}: "
+                               f"a run stopped halfway. Check the file by hand.")
+        final.parent.mkdir(exist_ok=True)
+        part = final.with_name(final.name + ".part")
+        # A .part file is what a crashed run leaves behind; it is never a usable tile.
+        part.unlink(missing_ok=True)
+        write_tiff(part, geotiff)
+        checksum = file_sha256(part)
+        part.rename(final)
+        logger.debug("written %s", final)
+        append_row(self.archive / MANIFEST_NAME,
+                   manifest_row(geotiff, file, final.stat().st_size, checksum))
+        logger.debug("manifest row added for %s", tile.tile_id)
+        return final

@@ -42,7 +42,8 @@ def test_report_and_mismatch_cannot_be_changed():
     """The result of a run is frozen as well."""
     mismatch = StateMismatch(tile_id="f01_E0000400_N0000800", planned="Hessen", stored="Bayern")
     report = RunReport(polygons=1, sites=1, planned=1, planned_per_state={"Hessen": 1},
-                       already_stored=1, to_fetch=(), state_mismatches=(mismatch,),
+                       stored_total=1, already_stored=1, to_fetch=(),
+                       to_fetch_per_state={"Hessen": 0}, state_mismatches=(mismatch,),
                        stored_not_planned=())
     with pytest.raises(dataclasses.FrozenInstanceError):
         mismatch.stored = "Hessen"  # type: ignore[misc]

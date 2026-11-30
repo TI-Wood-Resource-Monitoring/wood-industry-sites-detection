@@ -19,17 +19,18 @@ grid, the table of states) has no protocol.
 How a class fits a protocol: it has the listed methods with the listed inputs
 and outputs. It does not have to mention the protocol.
 
-State of the build (R5): PolygonSource, ImageSource, ImageStore (reading only)
-and the coordinator with the trial run (dry run). The coordinator uses the
-image source from R9 on, with the fetch itself; save() joins ImageStore in R7.
+State of the build (R7): PolygonSource, ImageSource, ImageStore and the
+coordinator with the trial run (dry run). The coordinator uses the image
+source and ImageStore.save from R9 on, with the fetch loop.
 """
 
 import logging
 from typing import Protocol, runtime_checkable
 
-from woodsites.acquisition.domain import Polygon, RawImage, RunReport, Tile
-from woodsites.acquisition.tile_plan import (plan_tiles, state_mismatches,
-                                             stored_not_planned, tiles_to_fetch)
+from pathlib import Path
+
+from woodsites.acquisition.domain import GeoTIFF, Polygon, RawImage, RunReport, Tile
+from woodsites.acquisition.tile_plan import plan_tiles, summarise_plan
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +100,17 @@ class ImageStore(Protocol):
         """
         ...
 
+    def save(self, geotiff: GeoTIFF) -> Path:
+        """Store one tile.
+
+        Input:  geotiff - the picture with its georeference (from to_geotiff).
+        Output: where it was stored.
+
+        A store never overwrites a tile it has, and never keeps half a tile:
+        if saving fails, the tile counts as not stored.
+        """
+        ...
+
 
 class ImageAcquisitionCoordinator:
     """Controls the order of the steps of one run of Module 1.
@@ -130,45 +142,30 @@ class ImageAcquisitionCoordinator:
         plan = plan_tiles(polygons)
         stored = self.image_store.stored_tiles()
 
-        planned_per_state: dict[str, int] = {}
-        for tile in plan.values():
-            planned_per_state[tile.land] = planned_per_state.get(tile.land, 0) + 1
-        to_fetch = tiles_to_fetch(plan, stored)
-        report = RunReport(
-            polygons=len(polygons),
-            sites=len({polygon.site_id for polygon in polygons if polygon.site_id != ""}),
-            planned=len(plan),
-            planned_per_state=dict(sorted(planned_per_state.items())),
-            already_stored=len(plan) - len(to_fetch),
-            to_fetch=tuple(to_fetch),
-            state_mismatches=tuple(state_mismatches(plan, stored)),
-            stored_not_planned=tuple(stored_not_planned(plan, stored)),
-        )
-        to_fetch_per_state: dict[str, int] = {}
-        for tile_id in to_fetch:
-            land = plan[tile_id].land
-            to_fetch_per_state[land] = to_fetch_per_state.get(land, 0) + 1
-        log_summary(report, len(stored), to_fetch_per_state)
+        report = summarise_plan(polygons, plan, stored)
+        log_summary(report)
         logger.info("dry run: nothing fetched")
         return report
 
 
-def log_summary(report: RunReport, stored_total: int, to_fetch_per_state: dict[str, int]) -> None:
+def log_summary(report: RunReport) -> None:
     """Write the result of the planning into the log, for people.
 
-    Input:  report             - the RunReport of the run.
-            stored_total       - number of tiles in the store, planned or not.
-            to_fetch_per_state - state -> number of tiles to fetch.
+    Input:  report - the RunReport of the run.
     Output: nothing.
+
+    Logging the run summary is the coordinator's job (docs/oop-roles.md §3),
+    so this stays in the coordinator's file; the counting is done by
+    summarise_plan in tile_plan.py.
     """
     logger.info("%d polygons at %d sites -> %d tiles planned",
                 report.polygons, report.sites, report.planned)
     for land, planned in report.planned_per_state.items():
-        missing = to_fetch_per_state.get(land, 0)
+        missing = report.to_fetch_per_state[land]
         logger.info("  %-24s %5d planned %5d stored %5d to fetch",
                     land, planned, planned - missing, missing)
     logger.info("store: %d tiles, %d of them planned; %d to fetch",
-                stored_total, report.already_stored, len(report.to_fetch))
+                report.stored_total, report.already_stored, len(report.to_fetch))
     # One line per mismatch: each one needs a person to look at it.
     for mismatch in report.state_mismatches:
         logger.warning("%s: planned for %s, stored as %s (kept, not fetched again)",
