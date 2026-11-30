@@ -2,7 +2,7 @@
 #
 # The real table is configs/wms_services.toml. It is private and not in git.
 # To create it: copy this file to configs/wms_services.toml and replace the
-# invented entry below by one entry per federal state.
+# entry below by one entry per federal state.
 #
 # A WMS (web map service) is a map server that returns a picture for a
 # rectangle you ask for. This table says which server and which layer the
@@ -15,9 +15,11 @@
 user_agent = "Example project (image archive fetch)"
 
 # One block per federal state. The text in quotes is the state name. It must be
-# spelled exactly as in the field `land` of the polygon file and in the column
-# `land` of manifest.csv.
-[services."Musterland"]
+# one of the twelve names in src/woodsites/acquisition/states.py, spelled
+# exactly as there (as in the field `land` of the polygon file and the column
+# `land` of manifest.csv); any other name stops the program. The state below is
+# real, the address and layer names of its entry are invented.
+[services."Niedersachsen"]
 
 # Address the picture request (GetMap) is sent to, without any "?..." request
 # part. This text is written into the manifest column `wms_url`.

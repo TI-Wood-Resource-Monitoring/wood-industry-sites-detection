@@ -1,0 +1,34 @@
+# Example of the settings file.
+#
+# The real file is configs/config.toml. It is private and not in git.
+# To create it: copy this file to configs/config.toml and replace the invented
+# paths below by the paths on your computer.
+#
+# The server table configs/wms_services.toml must lie in the same folder as
+# this file (template: configs/wms_services.example.toml).
+#
+# On another computer the variable WOODSITES_CONFIG can name a settings file
+# elsewhere; keep the server table next to it.
+#
+# Paths without a drive letter are relative to the folder the program is
+# started from: always start it from the repository folder.
+# Windows paths: keep the single quotes ('...'); then backslashes need no escaping.
+
+[paths]
+# The polygons drawn by hand in QGIS (GeoPackage).
+polygons_gpkg   = 'data\raw\polygons.gpkg'
+
+# The image archive: one folder per state with GeoTIFF tiles, and manifest.csv.
+# It is written only when the program is started with --real.
+archive         = 'data\raw\images'
+
+# A second archive for trial runs. Written by default, so that a trial never
+# touches the real archive.
+archive_scratch = 'data\archive_scratch'
+
+[logging]
+# Log file of the image fetch (the folder logs/ is git-ignored).
+log_file      = 'logs\acquisition.log'
+# false = append to the existing file, so the log of a crashed run survives the
+# restart; true = start with an empty file.
+log_overwrite = false
