@@ -25,6 +25,7 @@ def good_config() -> dict:
                   "archive": "some\\folder\\archive",
                   "archive_scratch": "some\\folder\\scratch"},
         "logging": {"log_file": "logs\\acquisition.log", "log_overwrite": False},
+        "wms": {"timeout_s": 120, "retries": 4},
         "tile_and_chip": {"seed": 3},       # read by another module, ignored here
     }
 
@@ -79,6 +80,8 @@ def test_correct_tables_give_the_settings():
     assert result.archive_scratch == Path("some\\folder\\scratch")
     assert result.log_file == Path("logs\\acquisition.log")
     assert result.log_overwrite is False
+    assert result.wms_timeout_s == 120.0
+    assert result.wms_retries == 4
     assert result.user_agent == "Example project"
     assert result.services["Saarland"] == WmsService(
         land="Saarland", url="https://wms.example.org/b", layer="b_rgb",
@@ -142,6 +145,38 @@ def test_log_overwrite_must_be_true_or_false(value):
     config = good_config()
     config["logging"]["log_overwrite"] = value
     assert "log_overwrite must be true or false" in problem_message(config, good_servers())
+
+
+def test_section_wms_missing():
+    config = good_config()
+    del config["wms"]
+    assert "section [wms] is missing" in problem_message(config, good_servers())
+
+
+@pytest.mark.parametrize("value", [0, -5, "120", True])
+def test_timeout_must_be_a_positive_number(value):
+    config = good_config()
+    config["wms"]["timeout_s"] = value
+    assert "timeout_s must be a number of seconds greater than 0" in problem_message(config, good_servers())
+
+
+def test_timeout_may_have_decimals():
+    config = good_config()
+    config["wms"]["timeout_s"] = 30.5
+    assert settings.settings_from_tables(config, good_servers()).wms_timeout_s == 30.5
+
+
+@pytest.mark.parametrize("value", [-1, 2.5, "4", False])
+def test_retries_must_be_a_whole_number(value):
+    config = good_config()
+    config["wms"]["retries"] = value
+    assert "retries must be a whole number, 0 or more" in problem_message(config, good_servers())
+
+
+def test_no_retries_is_allowed():
+    config = good_config()
+    config["wms"]["retries"] = 0
+    assert settings.settings_from_tables(config, good_servers()).wms_retries == 0
 
 
 # --- settings_from_tables: wrong content in the server table ---------------------
@@ -228,6 +263,10 @@ archive_scratch = 'some\\folder\\scratch'
 [logging]
 log_file      = 'logs\\acquisition.log'
 log_overwrite = true
+
+[wms]
+timeout_s = 60
+retries   = 2
 """
 
 GOOD_SERVER_FILE = """

@@ -3,8 +3,8 @@
 Two private files hold everything that differs from computer to computer.
 Neither is part of the repository; the templates are the *.example.toml files.
 
-- configs/config.toml: the paths (polygon file, archive, scratch archive) and
-  the log file. On another computer the variable WOODSITES_CONFIG can name a
+- configs/config.toml: the paths (polygon file, archive, scratch archive),
+  the log file and how patiently map servers are asked ([wms]). On another computer the variable WOODSITES_CONFIG can name a
   different file.
 - wms_services.toml, in the same folder as config.toml: one entry per map
   server (WMS) and the name the program gives itself towards the servers.
@@ -81,6 +81,8 @@ class Settings:
     user_agent: str
     log_file: Path
     log_overwrite: bool
+    wms_timeout_s: float   # seconds to wait for one answer of a map server
+    wms_retries: int       # further tries after a failed one
 
 
 def settings_file_path() -> Path:
@@ -152,6 +154,25 @@ def logging_problems(section: Any) -> list[str]:
     # TOML knows true and false; text like "no" must not count as false.
     if not isinstance(section.get("log_overwrite"), bool):
         problems.append("[logging] log_overwrite must be true or false")
+    return problems
+
+
+def wms_problems(section: Any) -> list[str]:
+    """Problems of the section [wms].
+
+    Input:  the section [wms] as read from the file (may be missing: None).
+    Output: one line per problem; empty list if all is well.
+    """
+    if not isinstance(section, dict):
+        return ["section [wms] is missing (timeout_s, retries)"]
+    problems = []
+    timeout = section.get("timeout_s")
+    # In Python true and false are also numbers (1 and 0); they must not count here.
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+        problems.append("[wms] timeout_s must be a number of seconds greater than 0")
+    retries = section.get("retries")
+    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+        problems.append("[wms] retries must be a whole number, 0 or more")
     return problems
 
 
@@ -229,7 +250,8 @@ def settings_from_tables(config: dict[str, Any], servers: dict[str, Any],
     Reads no file itself, so it can be tested with invented dictionaries.
     """
     problems = [f"{config_name}: {line}" for line in
-                path_problems(config.get("paths")) + logging_problems(config.get("logging"))]
+                path_problems(config.get("paths")) + logging_problems(config.get("logging"))
+                + wms_problems(config.get("wms"))]
     problems += [f"{servers_name}: {line}" for line in server_table_problems(servers)]
     if problems:
         raise SettingsError("the settings are not usable:\n- " + "\n- ".join(problems))
@@ -249,6 +271,8 @@ def settings_from_tables(config: dict[str, Any], servers: dict[str, Any],
         user_agent=servers["user_agent"],
         log_file=Path(config["logging"]["log_file"]),
         log_overwrite=config["logging"]["log_overwrite"],
+        wms_timeout_s=float(config["wms"]["timeout_s"]),
+        wms_retries=config["wms"]["retries"],
     )
 
 

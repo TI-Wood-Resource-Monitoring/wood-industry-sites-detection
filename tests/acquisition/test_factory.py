@@ -23,6 +23,8 @@ SETTINGS = Settings(
     user_agent="Example project",
     log_file=Path("not_there/acquisition.log"),
     log_overwrite=False,
+    wms_timeout_s=120.0,
+    wms_retries=4,
 )
 
 

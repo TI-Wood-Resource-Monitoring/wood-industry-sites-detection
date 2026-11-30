@@ -6,10 +6,11 @@
 
 import dataclasses
 
+import numpy as np
 import pytest
 from osgeo import ogr
 
-from woodsites.acquisition.domain import Polygon, RunReport, StateMismatch, Tile
+from woodsites.acquisition.domain import Polygon, RawImage, RunReport, StateMismatch, Tile
 
 
 def test_tile_id_comes_from_the_grid():
@@ -47,6 +48,17 @@ def test_report_and_mismatch_cannot_be_changed():
         mismatch.stored = "Hessen"  # type: ignore[misc]
     with pytest.raises(dataclasses.FrozenInstanceError):
         report.planned = 2  # type: ignore[misc]
+
+
+def test_raw_image_cannot_be_changed():
+    """A fetched picture is frozen too; its pixels are made read-only by the source."""
+    picture = RawImage(tile=Tile(a=1, b=2, land="Hessen", site_ids=()),
+                       rgb=np.zeros((3, 4, 4), dtype=np.uint8), source_kind="WMS",
+                       address="https://wms.example.org/a", layer="a_rgb", version="1.3.0",
+                       image_format="image/jpeg", requests=1,
+                       fetched_utc="2026-11-30T10:15:00Z", seconds=1.5)
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        picture.layer = "other"  # type: ignore[misc]
 
 
 def test_polygon_site_is_optional():

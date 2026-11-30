@@ -32,3 +32,10 @@ log_file      = 'logs\acquisition.log'
 # false = append to the existing file, so the log of a crashed run survives the
 # restart; true = start with an empty file.
 log_overwrite = false
+
+[wms]
+# Seconds to wait for one answer of a map server.
+timeout_s = 120
+# How many more tries after a failed answer (busy server, lost connection).
+# The waits between tries double: 2, 4, 8, 16 s.
+retries   = 4

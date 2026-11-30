@@ -19,15 +19,15 @@ grid, the table of states) has no protocol.
 How a class fits a protocol: it has the listed methods with the listed inputs
 and outputs. It does not have to mention the protocol.
 
-State of the build (R4): PolygonSource, ImageStore (reading only) and the
-coordinator with the trial run (dry run). The image source (ImageSource) and
-the fetch itself follow in R9; save() joins ImageStore in R7.
+State of the build (R5): PolygonSource, ImageSource, ImageStore (reading only)
+and the coordinator with the trial run (dry run). The coordinator uses the
+image source from R9 on, with the fetch itself; save() joins ImageStore in R7.
 """
 
 import logging
 from typing import Protocol, runtime_checkable
 
-from woodsites.acquisition.domain import Polygon, RunReport
+from woodsites.acquisition.domain import Polygon, RawImage, RunReport, Tile
 from woodsites.acquisition.tile_plan import (plan_tiles, state_mismatches,
                                              stored_not_planned, tiles_to_fetch)
 
@@ -56,6 +56,27 @@ class PolygonSource(Protocol):
         further checks; if it cannot deliver that, it stops with a message.
         """
         # The three dots are the whole body: an agreement only describes.
+        ...
+
+
+@runtime_checkable
+class ImageSource(Protocol):
+    """Anything that delivers the picture for a tile.
+
+    First version: WmsClient in acquisition/wms_client.py (one per map server),
+    behind ImageSourcePicker, which picks the server of the tile's state.
+    Possible other versions: the COG files of Lower Saxony, another map service.
+    """
+
+    def fetch(self, tile: Tile) -> RawImage:
+        """Deliver the picture of one tile.
+
+        Input:  tile - a planned tile.
+        Output: the RawImage: decoded, of the right size, with where it came from.
+
+        A source checks the answer itself. If it cannot deliver a usable
+        picture, it raises an error; it never hands over a half picture.
+        """
         ...
 
 

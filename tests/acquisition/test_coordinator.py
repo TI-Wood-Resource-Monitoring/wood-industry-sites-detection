@@ -17,6 +17,8 @@ from osgeo import ogr
 from woodsites.acquisition import coordinator, grid, polygon_file
 from woodsites.acquisition.coordinator import ImageAcquisitionCoordinator
 from woodsites.acquisition.domain import Polygon, StateMismatch
+from woodsites.acquisition.settings import WmsService
+from woodsites.acquisition.wms_client import ImageSourcePicker, WmsClient
 
 
 # --- stand-ins ---------------------------------------------------------------------
@@ -76,6 +78,15 @@ def test_polygon_file_fits_polygon_source():
     assert isinstance(polygon_file.PolygonFile(Path("any_file.gpkg")), coordinator.PolygonSource)
 
 
+def test_wms_client_fits_image_source():
+    """The map-server client and the picker offer what ImageSource lists (nothing is sent)."""
+    service = WmsService(land="Hessen", url="https://wms.example.org/a", layer="a_rgb",
+                         wms_version="1.3.0", info_layer="")
+    client = WmsClient(service, "Example project", timeout_s=10, retries=0)
+    assert isinstance(client, coordinator.ImageSource)
+    assert isinstance(ImageSourcePicker({"Hessen": client}), coordinator.ImageSource)
+
+
 def test_stand_ins_fit_the_agreements():
     assert isinstance(StandInPolygons([]), coordinator.PolygonSource)
     assert isinstance(StandInStore({}), coordinator.ImageStore)
@@ -84,6 +95,7 @@ def test_stand_ins_fit_the_agreements():
 def test_something_else_does_not_fit():
     assert not isinstance(NotASource(), coordinator.PolygonSource)
     assert not isinstance(NotASource(), coordinator.ImageStore)
+    assert not isinstance(NotASource(), coordinator.ImageSource)
 
 
 # --- the dry run -----------------------------------------------------------------

@@ -9,14 +9,15 @@ the others noticing.
 `frozen=True` means an object cannot be changed after it is made. A tile that
 was planned stays exactly as planned; a mistake cannot creep in later.
 
-StateMismatch and RunReport describe the result of a run.
+RawImage is a picture as an image source delivers it, before it is
+georeferenced. StateMismatch and RunReport describe the result of a run.
 
-RawImage and GeoTIFF (the picture as it comes from a server, and the finished
-georeferenced picture) follow in later build steps (R5, R7).
+GeoTIFF (the finished georeferenced picture) follows in build step R7.
 """
 
 from dataclasses import dataclass
 
+import numpy as np
 from osgeo import ogr
 
 from woodsites.acquisition import grid
@@ -65,6 +66,44 @@ class Tile:
     def bounds(self) -> tuple[int, int, int, int]:
         """(minx, miny, maxx, maxy) of the tile in metres, EPSG:25832."""
         return grid.tile_bounds(self.a, self.b)
+
+
+# eq=False: two RawImages are never compared. With the default (eq=True)
+# Python would compare the pixel arrays, which numpy refuses to answer with
+# one True or False.
+@dataclass(frozen=True, eq=False)
+class RawImage:
+    """One fetched picture of one tile, decoded, not yet georeferenced.
+
+    The fields say where the picture came from in words that fit any kind of
+    source, not only a WMS. The image store turns them into its own columns
+    (for manifest.csv: address -> wms_url, version -> wms_version, ...).
+
+    tile         - the tile the picture is for
+    rgb          - the pixels: 3 x 2000 x 2000 whole numbers 0-255 (red, green,
+                   blue; row 0 is the north edge). The source makes it read-only.
+    source_kind  - kind of source, e.g. "WMS"
+    address      - where it came from, e.g. the GetMap address without "?..."
+    layer        - layer name; "" if the source has none
+    version      - protocol version, e.g. "1.3.0"; "" if none
+    image_format - the format asked for, e.g. "image/jpeg"
+    requests     - requests needed for this picture
+    fetched_utc  - when the answer came, e.g. "2026-11-30T10:15:00Z"
+    seconds      - how long the requests took
+
+    The flight date (date, field it was read from, raw answer) is added in R8.
+    """
+
+    tile: Tile
+    rgb: np.ndarray
+    source_kind: str
+    address: str
+    layer: str
+    version: str
+    image_format: str
+    requests: int
+    fetched_utc: str
+    seconds: float
 
 
 @dataclass(frozen=True)
