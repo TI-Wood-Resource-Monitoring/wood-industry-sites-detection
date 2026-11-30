@@ -19,13 +19,19 @@ grid, the table of states) has no protocol.
 How a class fits a protocol: it has the listed methods with the listed inputs
 and outputs. It does not have to mention the protocol.
 
-State of the build (step R1): only PolygonSource exists. The coordinator
-class, ImageSource, ImageStore and RunReport follow in step R4.
+State of the build (R4): PolygonSource, ImageStore (reading only) and the
+coordinator with the trial run (dry run). The image source (ImageSource) and
+the fetch itself follow in R9; save() joins ImageStore in R7.
 """
 
+import logging
 from typing import Protocol, runtime_checkable
 
-from woodsites.acquisition.domain import Polygon
+from woodsites.acquisition.domain import Polygon, RunReport
+from woodsites.acquisition.tile_plan import (plan_tiles, state_mismatches,
+                                             stored_not_planned, tiles_to_fetch)
+
+logger = logging.getLogger(__name__)
 
 
 # "runtime_checkable" allows the question  isinstance(thing, PolygonSource)
@@ -51,3 +57,102 @@ class PolygonSource(Protocol):
         """
         # The three dots are the whole body: an agreement only describes.
         ...
+
+
+@runtime_checkable
+class ImageStore(Protocol):
+    """Anything that keeps the fetched tiles and knows which ones it has.
+
+    First version: FileImageStore in acquisition/file_image_store.py (GeoTIFF
+    files and manifest.csv). Possible other version: a database.
+    """
+
+    def stored_tiles(self) -> dict[str, str]:
+        """Say which tiles are stored.
+
+        Input:  nothing. A store knows by itself where its tiles are.
+        Output: dictionary tile id -> state, for every stored tile.
+
+        If the store cannot be reached, it raises an error. It never answers
+        "nothing stored" in that case: every tile would then be fetched again.
+        """
+        ...
+
+
+class ImageAcquisitionCoordinator:
+    """Controls the order of the steps of one run of Module 1.
+
+    It knows only the agreements above, never the classes behind them: the
+    factory (acquisition/factory.py) chooses those and hands them in.
+
+    Use:  coordinator = ImageAcquisitionCoordinator(polygon_source, image_store)
+          report = coordinator.run(dry_run=True)
+    """
+
+    def __init__(self, polygon_source: PolygonSource, image_store: ImageStore) -> None:
+        """Remember the parts. Nothing is read yet."""
+        self.polygon_source = polygon_source
+        self.image_store = image_store
+
+    def run(self, dry_run: bool) -> RunReport:
+        """One run: plan the tiles and compare them with the store.
+
+        Input:  dry_run - True: plan and compare only, fetch nothing.
+        Output: the RunReport. The same numbers are written to the log.
+
+        Errors of the parts (polygon file, archive) are not caught here: they
+        stop the run before anything is written, and the entry point reports them.
+        """
+        if not dry_run:
+            raise NotImplementedError("fetching is built in step R9; use the dry run")
+        polygons = self.polygon_source.read_polygons()
+        plan = plan_tiles(polygons)
+        stored = self.image_store.stored_tiles()
+
+        planned_per_state: dict[str, int] = {}
+        for tile in plan.values():
+            planned_per_state[tile.land] = planned_per_state.get(tile.land, 0) + 1
+        to_fetch = tiles_to_fetch(plan, stored)
+        report = RunReport(
+            polygons=len(polygons),
+            sites=len({polygon.site_id for polygon in polygons if polygon.site_id != ""}),
+            planned=len(plan),
+            planned_per_state=dict(sorted(planned_per_state.items())),
+            already_stored=len(plan) - len(to_fetch),
+            to_fetch=tuple(to_fetch),
+            state_mismatches=tuple(state_mismatches(plan, stored)),
+            stored_not_planned=tuple(stored_not_planned(plan, stored)),
+        )
+        to_fetch_per_state: dict[str, int] = {}
+        for tile_id in to_fetch:
+            land = plan[tile_id].land
+            to_fetch_per_state[land] = to_fetch_per_state.get(land, 0) + 1
+        log_summary(report, len(stored), to_fetch_per_state)
+        logger.info("dry run: nothing fetched")
+        return report
+
+
+def log_summary(report: RunReport, stored_total: int, to_fetch_per_state: dict[str, int]) -> None:
+    """Write the result of the planning into the log, for people.
+
+    Input:  report             - the RunReport of the run.
+            stored_total       - number of tiles in the store, planned or not.
+            to_fetch_per_state - state -> number of tiles to fetch.
+    Output: nothing.
+    """
+    logger.info("%d polygons at %d sites -> %d tiles planned",
+                report.polygons, report.sites, report.planned)
+    for land, planned in report.planned_per_state.items():
+        missing = to_fetch_per_state.get(land, 0)
+        logger.info("  %-24s %5d planned %5d stored %5d to fetch",
+                    land, planned, planned - missing, missing)
+    logger.info("store: %d tiles, %d of them planned; %d to fetch",
+                stored_total, report.already_stored, len(report.to_fetch))
+    # One line per mismatch: each one needs a person to look at it.
+    for mismatch in report.state_mismatches:
+        logger.warning("%s: planned for %s, stored as %s (kept, not fetched again)",
+                       mismatch.tile_id, mismatch.planned, mismatch.stored)
+    if report.stored_not_planned:
+        logger.info("%d stored tiles are no longer planned (kept; ids in the log file)",
+                    len(report.stored_not_planned))
+        logger.debug("no longer planned: %s", ", ".join(report.stored_not_planned))

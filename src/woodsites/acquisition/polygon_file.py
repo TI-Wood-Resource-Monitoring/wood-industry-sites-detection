@@ -13,9 +13,13 @@ The rule which polygons count is needed by several scripts (image fetch,
 background chips, chipping). It exists once, here.
 
 The file is only ever opened for reading. Nothing in this module changes it.
+
+A problem that only a person can solve (file missing, a polygon without a
+site) raises PolygonFileError. Its message says what to correct; the program's
+entry point writes it into the log and stops.
 """
 
-import os
+from pathlib import Path
 
 from osgeo import ogr
 
@@ -34,6 +38,10 @@ POLYGON_LAYER = "dop20_polygons"
 # Fields the layer must have. `herkunft` is not in this list on purpose: an
 # older polygon file without it is still readable.
 NEEDED_FIELDS = ["new_id", "site_id", "land", "triage"]
+
+
+class PolygonFileError(Exception):
+    """The polygon file cannot be used. The message says what to correct."""
 
 
 def polygon_is_wanted(triage: str, herkunft: str) -> bool:
@@ -81,7 +89,7 @@ def layer_field_names(layer: ogr.Layer) -> list[str]:
     return names
 
 
-def open_polygon_layer(gpkg_path: str) -> tuple[ogr.DataSource, ogr.Layer]:
+def open_polygon_layer(gpkg_path: Path) -> tuple[ogr.DataSource, ogr.Layer]:
     """Open the polygon file for reading and hand over its polygon layer.
 
     Input:  gpkg_path - path of the polygon file.
@@ -90,28 +98,29 @@ def open_polygon_layer(gpkg_path: str) -> tuple[ogr.DataSource, ogr.Layer]:
             as nothing refers to the dataset any more, and the layer is
             useless after that.
 
-    Stops with a short message if the file or the layer is missing, if the
+    Raises PolygonFileError if the file or the layer is missing, if the
     layer is not in the coordinate system of the grid, or if a needed field
     is missing.
     """
-    if not os.path.isfile(gpkg_path):
-        raise SystemExit(
+    if not gpkg_path.is_file():
+        raise PolygonFileError(
             f"polygon file not found: {gpkg_path}\n"
             f"Check polygons_gpkg in the section [paths] of the settings file.")
     # The 0 means: read only. This module never writes into the polygon file.
-    dataset = ogr.Open(gpkg_path, 0)
+    # GDAL wants the path as text.
+    dataset = ogr.Open(str(gpkg_path), 0)
     layer = dataset.GetLayerByName(POLYGON_LAYER)
     if layer is None:
-        raise SystemExit(f"{gpkg_path}: layer {POLYGON_LAYER} not found")
+        raise PolygonFileError(f"{gpkg_path}: layer {POLYGON_LAYER} not found")
     # All grid maths assumes metres in one coordinate system. Polygons in
     # another system would give tiles at wrong places without any error.
     system = layer.GetSpatialRef()
     if system is None or system.GetAuthorityCode(None) != str(grid.EPSG):
-        raise SystemExit(f"{gpkg_path}: layer {POLYGON_LAYER} must be in EPSG:{grid.EPSG}")
+        raise PolygonFileError(f"{gpkg_path}: layer {POLYGON_LAYER} must be in EPSG:{grid.EPSG}")
     names = layer_field_names(layer)
     for name in NEEDED_FIELDS:
         if name not in names:
-            raise SystemExit(f"{gpkg_path}: layer {POLYGON_LAYER} has no field {name}")
+            raise PolygonFileError(f"{gpkg_path}: layer {POLYGON_LAYER} has no field {name}")
     return dataset, layer
 
 
@@ -137,15 +146,15 @@ def polygon_problems(polygon: Polygon) -> list[str]:
     return problems
 
 
-def read_polygons(gpkg_path: str) -> list[Polygon]:
+def read_polygons(gpkg_path: Path) -> list[Polygon]:
     """Read all polygons that count.
 
     Input:  gpkg_path - path of the polygon file.
     Output: list of Polygon, one per wanted polygon, in the order of the file.
 
     Polygons that do not count are skipped without looking at them further.
-    If a wanted polygon has a problem, the run stops with ONE message that
-    lists all of them, so that they can be corrected in one go in QGIS.
+    If a wanted polygon has a problem, PolygonFileError is raised with ONE
+    message that lists all of them, so that they can be corrected in one go in QGIS.
     """
     dataset, layer = open_polygon_layer(gpkg_path)
     has_herkunft = "herkunft" in layer_field_names(layer)
@@ -175,7 +184,7 @@ def read_polygons(gpkg_path: str) -> list[Polygon]:
         else:
             wanted.append(polygon)
     if faulty:
-        raise SystemExit(
+        raise PolygonFileError(
             f"{gpkg_path}: these wanted polygons cannot be used:\n"
             + "\n".join(faulty)
             + "\nCorrect them in QGIS, save the layer, and start again.")
@@ -191,11 +200,11 @@ class PolygonFile:
     acquisition/coordinator.py. It is only a thin wrapper: it remembers which file to
     read, and the work is done by the function read_polygons above.
 
-    Use:  source = PolygonFile("path/to/polygons.gpkg")
+    Use:  source = PolygonFile(Path("path/to/polygons.gpkg"))
           polygons = source.read_polygons()
     """
 
-    def __init__(self, gpkg_path: str) -> None:
+    def __init__(self, gpkg_path: Path) -> None:
         """Remember the path of the polygon file. The file is not opened yet."""
         self.gpkg_path = gpkg_path
 

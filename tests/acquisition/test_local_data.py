@@ -42,10 +42,10 @@ def test_polygon_file_is_read_without_stopping(real_settings):
     if not real_settings.polygons_gpkg.is_file():
         pytest.skip("the polygon file is not on this computer")
     try:
-        wanted = polygon_file.read_polygons(str(real_settings.polygons_gpkg))
-    except SystemExit as stop:
+        wanted = polygon_file.read_polygons(real_settings.polygons_gpkg)
+    except polygon_file.PolygonFileError as error:
         # The message lists every faulty polygon, so it says what to correct in QGIS.
-        pytest.fail(str(stop))
+        pytest.fail(str(error))
     assert len(wanted) > 0, "the polygon file has no wanted polygon"
     for polygon in wanted:
         assert polygon.land in states.STATES

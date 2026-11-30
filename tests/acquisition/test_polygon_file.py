@@ -8,7 +8,7 @@
 # in a temporary folder, which is removed again after every test. All ids and
 # positions are invented.
 
-import os
+from pathlib import Path
 import tempfile
 import unittest
 
@@ -57,7 +57,7 @@ def make_polygon_file(path, layer_name, epsg, field_names, rows):
     """Write a small GeoPackage with one polygon layer, for a test."""
     system = osr.SpatialReference()
     system.ImportFromEPSG(epsg)
-    dataset = ogr.GetDriverByName("GPKG").CreateDataSource(path)
+    dataset = ogr.GetDriverByName("GPKG").CreateDataSource(str(path))
     layer = dataset.CreateLayer(layer_name, system, ogr.wkbPolygon)
     for name in field_names:
         layer.CreateField(ogr.FieldDefn(name, ogr.OFTString))
@@ -137,11 +137,11 @@ class TestReadPolygons(unittest.TestCase):
 
     def path(self, file_name):
         """Full path of a file in the temporary folder."""
-        return os.path.join(self.folder.name, file_name)
+        return Path(self.folder.name) / file_name
 
     def stop_message(self, gpkg_path):
         """Call read_polygons, expect it to stop, and give back its message."""
-        with self.assertRaises(SystemExit) as caught:
+        with self.assertRaises(polygon_file.PolygonFileError) as caught:
             polygon_file.read_polygons(gpkg_path)
         return str(caught.exception)
 

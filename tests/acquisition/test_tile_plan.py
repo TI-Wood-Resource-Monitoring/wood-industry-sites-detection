@@ -23,7 +23,7 @@ from osgeo import ogr
 
 from woodsites.acquisition import grid
 from woodsites.acquisition import tile_plan
-from woodsites.acquisition.domain import Polygon, Tile
+from woodsites.acquisition.domain import Polygon, StateMismatch, Tile
 
 
 def square(minx, miny):
@@ -190,5 +190,43 @@ class TestPlanTiles(unittest.TestCase):
         self.assertEqual(tile_plan.plan_tiles([]), {})
 
 
-if __name__ == "__main__":
-    unittest.main()
+# --- comparing a plan with the stored tiles (plain pytest functions) -------------
+# An invented plan of three tiles and an invented store: one tile stored with the
+# same state, one stored with another state, one not stored; and one stored tile
+# that is not planned.
+
+def invented_plan():
+    """Three planned tiles, in plan order."""
+    tiles = [Tile(a=15, b=30, land="Hessen", site_ids=("S9001",)),
+             Tile(a=16, b=30, land="Hessen", site_ids=("S9001",)),
+             Tile(a=17, b=30, land="Bayern", site_ids=("S9002",))]
+    return {tile.tile_id: tile for tile in tiles}
+
+
+def invented_store():
+    return {grid.tile_id(15, 30): "Hessen",      # stored as planned
+            grid.tile_id(17, 30): "Thüringen",   # stored, but planned for Bayern now
+            grid.tile_id(99, 99): "Hessen"}      # stored, no longer planned
+
+
+def test_tiles_to_fetch_are_the_planned_tiles_not_stored():
+    assert tile_plan.tiles_to_fetch(invented_plan(), invented_store()) == [grid.tile_id(16, 30)]
+
+
+def test_a_tile_with_another_state_is_not_fetched_again():
+    """Stored is stored, whatever the state: it is listed, not fetched."""
+    plan, stored = invented_plan(), invented_store()
+    assert grid.tile_id(17, 30) not in tile_plan.tiles_to_fetch(plan, stored)
+    assert tile_plan.state_mismatches(plan, stored) == [
+        StateMismatch(tile_id=grid.tile_id(17, 30), planned="Bayern", stored="Thüringen")]
+
+
+def test_stored_tiles_no_longer_planned():
+    assert tile_plan.stored_not_planned(invented_plan(), invented_store()) == [grid.tile_id(99, 99)]
+
+
+def test_empty_store_means_fetch_everything():
+    plan = invented_plan()
+    assert tile_plan.tiles_to_fetch(plan, {}) == list(plan)
+    assert tile_plan.state_mismatches(plan, {}) == []
+    assert tile_plan.stored_not_planned(plan, {}) == []

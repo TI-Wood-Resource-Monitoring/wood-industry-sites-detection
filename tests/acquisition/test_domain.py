@@ -9,7 +9,7 @@ import dataclasses
 import pytest
 from osgeo import ogr
 
-from woodsites.acquisition.domain import Polygon, Tile
+from woodsites.acquisition.domain import Polygon, RunReport, StateMismatch, Tile
 
 
 def test_tile_id_comes_from_the_grid():
@@ -35,6 +35,18 @@ def test_tiles_with_the_same_values_are_equal():
     """Two tiles with the same values count as the same tile (used in the tests of the plan)."""
     assert Tile(a=1, b=2, land="Hessen", site_ids=("S1",)) == Tile(a=1, b=2, land="Hessen", site_ids=("S1",))
     assert Tile(a=1, b=2, land="Hessen", site_ids=()) != Tile(a=1, b=2, land="Bayern", site_ids=())
+
+
+def test_report_and_mismatch_cannot_be_changed():
+    """The result of a run is frozen as well."""
+    mismatch = StateMismatch(tile_id="f01_E0000400_N0000800", planned="Hessen", stored="Bayern")
+    report = RunReport(polygons=1, sites=1, planned=1, planned_per_state={"Hessen": 1},
+                       already_stored=1, to_fetch=(), state_mismatches=(mismatch,),
+                       stored_not_planned=())
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        mismatch.stored = "Hessen"  # type: ignore[misc]
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        report.planned = 2  # type: ignore[misc]
 
 
 def test_polygon_site_is_optional():

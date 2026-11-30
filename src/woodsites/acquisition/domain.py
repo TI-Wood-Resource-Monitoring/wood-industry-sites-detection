@@ -9,6 +9,8 @@ the others noticing.
 `frozen=True` means an object cannot be changed after it is made. A tile that
 was planned stays exactly as planned; a mistake cannot creep in later.
 
+StateMismatch and RunReport describe the result of a run.
+
 RawImage and GeoTIFF (the picture as it comes from a server, and the finished
 georeferenced picture) follow in later build steps (R5, R7).
 """
@@ -63,3 +65,43 @@ class Tile:
     def bounds(self) -> tuple[int, int, int, int]:
         """(minx, miny, maxx, maxy) of the tile in metres, EPSG:25832."""
         return grid.tile_bounds(self.a, self.b)
+
+
+@dataclass(frozen=True)
+class StateMismatch:
+    """A tile that is stored, but would now be planned for another state.
+
+    This happens when polygons of two states lie near the same tile and the
+    majority changes. The stored tile is kept (never fetched twice); a person
+    decides whether that is right.
+    """
+
+    tile_id: str
+    planned: str   # state of the tile in the current plan
+    stored: str    # state of the tile in the archive
+
+
+@dataclass(frozen=True)
+class RunReport:
+    """The result of one run, for the program (the log is for people).
+
+    polygons           - polygons that count
+    sites              - different sites among them
+    planned            - tiles in the plan
+    planned_per_state  - state -> number of planned tiles
+    already_stored     - planned tiles that are in the archive
+    to_fetch           - planned tiles not in the archive, in plan order
+    state_mismatches   - stored tiles whose planned state differs
+    stored_not_planned - stored tiles no polygon needs any more (kept, only reported)
+
+    The numbers of fetched and failed tiles follow with the fetch (R9).
+    """
+
+    polygons: int
+    sites: int
+    planned: int
+    planned_per_state: dict[str, int]
+    already_stored: int
+    to_fetch: tuple[str, ...]
+    state_mismatches: tuple[StateMismatch, ...]
+    stored_not_planned: tuple[str, ...]

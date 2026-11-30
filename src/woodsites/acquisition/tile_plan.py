@@ -10,6 +10,8 @@ The way from a polygon to its tiles has two steps:
 Each tile also gets the federal state it is fetched from and the sites it was
 planned for.
 
+The last three functions compare a plan with the tiles already stored.
+
 This file reads no file and asks no server. It gets a list of polygons and
 gives back a plan. Where the polygons come from is decided elsewhere (see
 PolygonSource in acquisition/coordinator.py).
@@ -20,7 +22,7 @@ from typing import TypedDict
 from osgeo import ogr
 
 from woodsites.acquisition import grid
-from woodsites.acquisition.domain import Polygon, Tile
+from woodsites.acquisition.domain import Polygon, StateMismatch, Tile
 
 # Make GDAL stop with an error where a problem happens (see acquisition/polygon_file.py).
 ogr.UseExceptions()
@@ -171,3 +173,41 @@ def plan_tiles(polygons: list[Polygon]) -> dict[str, Tile]:
         )
         plan[tile.tile_id] = tile
     return plan
+
+
+# ---------------------------------------------------------------------------
+# Comparing the plan with the stored tiles. "stored" is what an image store
+# reports: tile id -> state (see ImageStore in acquisition/coordinator.py).
+# ---------------------------------------------------------------------------
+
+def tiles_to_fetch(plan: dict[str, Tile], stored: dict[str, str]) -> list[str]:
+    """Planned tiles that are not stored yet.
+
+    Input:  plan   - tile id -> Tile, from plan_tiles.
+            stored - tile id -> state, from the image store.
+    Output: the tile ids, in the order of the plan.
+
+    A stored tile is never fetched again, even if it would now be planned for
+    another state: the archive keeps what it has (see state_mismatches).
+    """
+    return [tile_id for tile_id in plan if tile_id not in stored]
+
+
+def state_mismatches(plan: dict[str, Tile], stored: dict[str, str]) -> list[StateMismatch]:
+    """Stored tiles whose planned state differs from the stored one.
+
+    Input:  plan, stored - as for tiles_to_fetch.
+    Output: one StateMismatch per such tile, in the order of the plan.
+    """
+    return [StateMismatch(tile_id=tile_id, planned=tile.land, stored=stored[tile_id])
+            for tile_id, tile in plan.items()
+            if tile_id in stored and stored[tile_id] != tile.land]
+
+
+def stored_not_planned(plan: dict[str, Tile], stored: dict[str, str]) -> list[str]:
+    """Stored tiles that no polygon needs any more.
+
+    Input:  plan, stored - as for tiles_to_fetch.
+    Output: the tile ids, sorted. They are reported, never deleted.
+    """
+    return sorted(tile_id for tile_id in stored if tile_id not in plan)
