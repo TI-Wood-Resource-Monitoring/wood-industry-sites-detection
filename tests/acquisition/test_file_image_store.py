@@ -193,15 +193,26 @@ def test_a_stored_tile_is_never_overwritten(tmp_path):
     assert len(file_image_store.read_manifest(tmp_path / "manifest.csv")) == 1
 
 
-def test_file_without_row_is_reported_not_overwritten(tmp_path):
-    """A crash between rename and manifest row leaves a file without a row."""
+def test_file_without_row_is_set_aside_and_the_tile_written_anew(tmp_path, caplog):
+    """A crash between rename and manifest row leaves a file without a row: kept as .orphan."""
     (tmp_path / "HE").mkdir()
     orphan = tmp_path / "HE" / "f01_E0524800_N5612400.tif"
     orphan.write_bytes(b"left by a crashed run")
-    with pytest.raises(ArchiveError, match="exists but has no row"):
+    path = FileImageStore(tmp_path).save(geotiff_of(pattern()))
+    assert (tmp_path / "HE" / "f01_E0524800_N5612400.tif.orphan").read_bytes() == \
+        b"left by a crashed run"
+    assert gdal.Open(str(path)) is not None
+    assert len(file_image_store.read_manifest(tmp_path / "manifest.csv")) == 1
+    assert "had no manifest row" in caplog.text
+
+
+def test_second_orphan_is_not_overwritten(tmp_path):
+    (tmp_path / "HE").mkdir()
+    (tmp_path / "HE" / "f01_E0524800_N5612400.tif").write_bytes(b"newer")
+    (tmp_path / "HE" / "f01_E0524800_N5612400.tif.orphan").write_bytes(b"older")
+    with pytest.raises(ArchiveError, match="check both files by hand"):
         FileImageStore(tmp_path).save(geotiff_of(pattern()))
-    assert orphan.read_bytes() == b"left by a crashed run"
-    assert not (tmp_path / "manifest.csv").exists()
+    assert (tmp_path / "HE" / "f01_E0524800_N5612400.tif.orphan").read_bytes() == b"older"
 
 
 def test_leftover_part_file_is_replaced(tmp_path):
@@ -224,3 +235,77 @@ def test_mostly_empty_tile_gets_a_note(tmp_path):
     row = file_image_store.read_manifest(tmp_path / "manifest.csv")[0]
     assert row["leer_anteil"] == "0.75"
     assert row["note"] == "mostly empty - check"
+
+
+# --- a dropped network drive --------------------------------------------------------------
+
+class DriveComesBack:
+    """Stand-in for time.sleep: the archive folder reappears after `after` waits."""
+
+    def __init__(self, folder, after):
+        self.folder = folder
+        self.after = after
+        self.waits = []
+
+    def __call__(self, seconds):
+        self.waits.append(seconds)
+        if len(self.waits) == self.after:
+            self.folder.mkdir()
+
+
+def test_save_waits_for_a_dropped_drive(tmp_path, caplog):
+    archive = tmp_path / "archive"
+    wait = DriveComesBack(archive, after=3)
+    path = FileImageStore(archive, wait_for_drive_s=1800, wait=wait).save(geotiff_of(pattern()))
+    assert path.is_file()
+    assert wait.waits == [30, 30, 30]
+    assert "waiting up to 30 min" in caplog.text
+    assert "archive folder back after 1.5 min" in caplog.text
+
+
+def test_save_gives_up_when_the_drive_stays_away(tmp_path):
+    wait = DriveComesBack(tmp_path / "archive", after=999)
+    store = FileImageStore(tmp_path / "archive", wait_for_drive_s=120, wait=wait)
+    with pytest.raises(ArchiveError, match=r"waited 2 min"):
+        store.save(geotiff_of(pattern()))
+    assert wait.waits == [30, 30, 30, 30]
+
+
+def test_stored_tiles_does_not_wait(tmp_path):
+    """A dry run stops at once with the clear message (agreed in R4)."""
+    wait = DriveComesBack(tmp_path / "archive", after=1)
+    with pytest.raises(ArchiveError, match="archive folder not found"):
+        FileImageStore(tmp_path / "archive", wait_for_drive_s=1800, wait=wait).stored_tiles()
+    assert wait.waits == []
+
+
+def test_writing_fails_while_the_folder_is_there(tmp_path, monkeypatch):
+    """An error that is not a dropped drive is reported at once, not waited for."""
+    def broken_write(path, geotiff):
+        raise OSError("disk full")
+    monkeypatch.setattr(file_image_store, "write_tiff", broken_write)
+    with pytest.raises(ArchiveError, match="writing failed: disk full"):
+        FileImageStore(tmp_path, wait_for_drive_s=1800).save(geotiff_of(pattern()))
+
+
+def test_drive_drops_while_writing_then_comes_back(tmp_path, monkeypatch):
+    """The drive drops during the write: wait, then write the tile again from the start."""
+    archive = tmp_path / "archive"
+    archive.mkdir()
+    real_write = file_image_store.write_tiff
+    calls = []
+
+    def write_once_broken(path, geotiff):
+        calls.append(path)
+        if len(calls) == 1:
+            import shutil
+            shutil.rmtree(archive)                      # the drive is gone
+            raise OSError("network name no longer available")
+        real_write(path, geotiff)
+
+    monkeypatch.setattr(file_image_store, "write_tiff", write_once_broken)
+    wait = DriveComesBack(archive, after=2)
+    path = FileImageStore(archive, wait_for_drive_s=1800, wait=wait).save(geotiff_of(pattern()))
+    assert len(calls) == 2
+    assert path.is_file()
+    assert len(file_image_store.read_manifest(archive / "manifest.csv")) == 1

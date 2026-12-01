@@ -25,7 +25,8 @@ def good_config() -> dict:
                   "archive": "some\\folder\\archive",
                   "archive_scratch": "some\\folder\\scratch"},
         "logging": {"log_file": "logs\\acquisition.log", "log_overwrite": False},
-        "wms": {"timeout_s": 120, "retries": 4},
+        "wms": {"timeout_s": 120, "retries": 4, "pause_s": 0.3, "max_failed_in_a_row": 3},
+        "archive": {"wait_for_drive_min": 30},
         "tile_and_chip": {"seed": 3},       # read by another module, ignored here
     }
 
@@ -82,6 +83,9 @@ def test_correct_tables_give_the_settings():
     assert result.log_overwrite is False
     assert result.wms_timeout_s == 120.0
     assert result.wms_retries == 4
+    assert result.wms_pause_s == 0.3
+    assert result.wms_max_failed_in_a_row == 3
+    assert result.archive_wait_for_drive_min == 30.0
     assert result.user_agent == "Example project"
     assert result.services["Saarland"] == WmsService(
         land="Saarland", url="https://wms.example.org/b", layer="b_rgb",
@@ -179,6 +183,41 @@ def test_no_retries_is_allowed():
     assert settings.settings_from_tables(config, good_servers()).wms_retries == 0
 
 
+@pytest.mark.parametrize("value", [-0.1, "0.3", True])
+def test_pause_must_be_a_number_0_or_more(value):
+    config = good_config()
+    config["wms"]["pause_s"] = value
+    assert "pause_s must be a number of seconds, 0 or more" in problem_message(config, good_servers())
+
+
+@pytest.mark.parametrize("value", [0, 1.5, "3", False])
+def test_max_failed_must_be_a_whole_number_1_or_more(value):
+    config = good_config()
+    config["wms"]["max_failed_in_a_row"] = value
+    assert "max_failed_in_a_row must be a whole number, 1 or more" in \
+        problem_message(config, good_servers())
+
+
+def test_section_archive_missing():
+    config = good_config()
+    del config["archive"]
+    assert "section [archive] is missing" in problem_message(config, good_servers())
+
+
+@pytest.mark.parametrize("value", [-1, "30", None])
+def test_wait_for_drive_must_be_minutes_0_or_more(value):
+    config = good_config()
+    config["archive"]["wait_for_drive_min"] = value
+    assert "wait_for_drive_min must be a number of minutes, 0 or more" in \
+        problem_message(config, good_servers())
+
+
+def test_no_waiting_for_the_drive_is_allowed():
+    config = good_config()
+    config["archive"]["wait_for_drive_min"] = 0
+    assert settings.settings_from_tables(config, good_servers()).archive_wait_for_drive_min == 0.0
+
+
 # --- settings_from_tables: wrong content in the server table ---------------------
 
 def test_unknown_state():
@@ -267,6 +306,11 @@ log_overwrite = true
 [wms]
 timeout_s = 60
 retries   = 2
+pause_s   = 0
+max_failed_in_a_row = 5
+
+[archive]
+wait_for_drive_min = 0
 """
 
 GOOD_SERVER_FILE = """

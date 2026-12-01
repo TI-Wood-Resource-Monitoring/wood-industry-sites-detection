@@ -249,3 +249,22 @@ def test_summarise_plan():
     assert report.state_mismatches == (
         StateMismatch(tile_id=grid.tile_id(17, 30), planned="Bayern", stored="Thüringen"),)
     assert report.stored_not_planned == (grid.tile_id(99, 99),)
+
+
+def test_tiles_for_this_run_sorted_by_state_and_id():
+    plan = invented_plan()
+    tiles = tile_plan.tiles_for_this_run(plan, tuple(plan), only=None)
+    assert [(t.land, t.tile_id) for t in tiles] == sorted((t.land, t.tile_id) for t in plan.values())
+    assert tiles[0].land == "Bayern"
+
+
+def test_tiles_for_this_run_only_one_state():
+    plan = invented_plan()
+    tiles = tile_plan.tiles_for_this_run(plan, tuple(plan), only="Hessen")
+    assert [t.tile_id for t in tiles] == [grid.tile_id(15, 30), grid.tile_id(16, 30)]
+
+
+def test_tiles_for_this_run_only_what_is_to_fetch():
+    plan = invented_plan()
+    tiles = tile_plan.tiles_for_this_run(plan, (grid.tile_id(16, 30),), only=None)
+    assert [t.tile_id for t in tiles] == [grid.tile_id(16, 30)]

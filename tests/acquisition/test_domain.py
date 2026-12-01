@@ -10,7 +10,12 @@ import numpy as np
 import pytest
 from osgeo import ogr
 
-from woodsites.acquisition.domain import Polygon, RawImage, RunReport, StateMismatch, Tile
+from woodsites.acquisition.domain import (ImageSourceError, ImageStoreError, Polygon,
+                                          PolygonSourceError, RawImage, RunReport,
+                                          StateMismatch, Tile, TileFailure)
+from woodsites.acquisition.file_image_store import ArchiveError
+from woodsites.acquisition.polygon_file import PolygonFileError
+from woodsites.acquisition.wms_client import WmsError
 
 
 def test_tile_id_comes_from_the_grid():
@@ -67,3 +72,31 @@ def test_polygon_site_is_optional():
     shape = ogr.CreateGeometryFromWkt("POLYGON((0 0,1 0,1 1,0 0))")
     polygon = Polygon(new_id="X1", land="Hessen", shape=shape)
     assert polygon.site_id == ""
+
+
+def test_fetch_results_are_empty_until_a_fetch():
+    """A report made by the planning alone has no fetched, failed or skipped tiles."""
+    report = RunReport(polygons=1, sites=1, planned=1, planned_per_state={"Hessen": 1},
+                       stored_total=0, already_stored=0, to_fetch=("f01_E0000000_N0000000",),
+                       to_fetch_per_state={"Hessen": 1}, state_mismatches=(),
+                       stored_not_planned=())
+    assert (report.fetched, report.failed, report.skipped, report.stopped) == ((), (), (), "")
+
+
+def test_report_of_a_run_that_stopped_early():
+    report = RunReport.stopped_early("archive folder not found")
+    assert report.stopped == "archive folder not found"
+    assert (report.planned, report.to_fetch, report.fetched) == (0, (), ())
+
+
+def test_tile_failure_cannot_be_changed():
+    failure = TileFailure(tile_id="f01_E0000000_N0000000", land="Hessen", reason="timeout")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        failure.reason = "other"  # type: ignore[misc]
+
+
+def test_each_concrete_error_belongs_to_the_family_of_its_agreement():
+    """The coordinator handles the families; the concrete classes only add their name."""
+    assert issubclass(PolygonFileError, PolygonSourceError)
+    assert issubclass(WmsError, ImageSourceError)
+    assert issubclass(ArchiveError, ImageStoreError)

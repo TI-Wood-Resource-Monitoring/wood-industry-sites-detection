@@ -29,7 +29,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 
 import numpy as np
@@ -37,7 +37,7 @@ from osgeo import gdal
 
 from woodsites.acquisition import grid
 from woodsites.acquisition.coordinator import ImageSource
-from woodsites.acquisition.domain import RawImage, Tile
+from woodsites.acquisition.domain import ImageSourceError, RawImage, Tile
 from woodsites.acquisition.settings import WmsService
 
 # Make GDAL stop with an error where a problem happens (see polygon_file.py).
@@ -58,7 +58,7 @@ RETRY_HTTP_CODES = (429, 500, 502, 503, 504)
 MAX_ERROR_CHARS = 400
 
 
-class WmsError(Exception):
+class WmsError(ImageSourceError):
     """A server or its answer cannot be used. The message says which and why."""
 
 
@@ -241,14 +241,17 @@ def decode_image(data: bytes, size_px: int) -> np.ndarray:
 class WmsClient:
     """One map server as an image source.
 
-    Use:  client = WmsClient(service, user_agent, timeout_s=120, retries=4)
+    Use:  client = WmsClient(service, user_agent, timeout_s=120, retries=4, pause_s=0.3)
           picture = client.fetch(tile)
 
-    send and wait are the network access and the waiting between tries. The
-    factory leaves them at send_request and time.sleep; tests hand in stand-ins.
+    pause_s is waited after every answer, so that a server is not asked
+    without a break (politeness). send and wait are the network access and the
+    waiting; the factory leaves them at send_request and time.sleep, tests hand
+    in stand-ins.
     """
 
     def __init__(self, service: WmsService, user_agent: str, timeout_s: float, retries: int,
+                 pause_s: float = 0.0,
                  send: Callable[[str, str, float], tuple[bytes, str]] = send_request,
                  wait: Callable[[float], None] = time.sleep) -> None:
         """Remember the server and how to ask it. Nothing is sent yet."""
@@ -256,6 +259,7 @@ class WmsClient:
         self.user_agent = user_agent
         self.timeout_s = timeout_s
         self.retries = retries
+        self.pause_s = pause_s
         self.send = send
         self.wait = wait
 
@@ -278,6 +282,8 @@ class WmsClient:
                 lambda address: self.send(address, self.user_agent, self.timeout_s),
                 url, self.retries, self.wait)
             seconds = time.monotonic() - started
+            if self.pause_s > 0:
+                self.wait(self.pause_s)
             message = error_text(data, content_type)
             if message is not None:
                 raise WmsError(f"the server answered with an error: {message}")
@@ -304,7 +310,7 @@ class ImageSourcePicker:
           picture = picker.fetch(tile)
     """
 
-    def __init__(self, sources: dict[str, ImageSource]) -> None:
+    def __init__(self, sources: Mapping[str, ImageSource]) -> None:
         """Remember which source serves which state."""
         self.sources = sources
 

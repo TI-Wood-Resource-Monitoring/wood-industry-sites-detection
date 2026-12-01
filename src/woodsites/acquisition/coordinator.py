@@ -19,18 +19,21 @@ grid, the table of states) has no protocol.
 How a class fits a protocol: it has the listed methods with the listed inputs
 and outputs. It does not have to mention the protocol.
 
-State of the build (R7): PolygonSource, ImageSource, ImageStore and the
-coordinator with the trial run (dry run). The coordinator uses the image
-source and ImageStore.save from R9 on, with the fetch loop.
+Errors are part of the agreements too: each part raises an error of its own
+family (PolygonSourceError, ImageSourceError, ImageStoreError in domain.py).
+The coordinator handles and logs them; it never needs a concrete error class.
 """
 
+import dataclasses
 import logging
+from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from pathlib import Path
-
-from woodsites.acquisition.domain import GeoTIFF, Polygon, RawImage, RunReport, Tile
-from woodsites.acquisition.tile_plan import plan_tiles, summarise_plan
+from woodsites.acquisition.domain import (GeoTIFF, ImageSourceError, ImageStoreError, Polygon,
+                                          PolygonSourceError, RawImage, RunReport, TileFailure,
+                                          Tile)
+from woodsites.acquisition.georeference import to_geotiff
+from woodsites.acquisition.tile_plan import plan_tiles, summarise_plan, tiles_for_this_run
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +57,7 @@ class PolygonSource(Protocol):
                 site_id where the source has one).
 
         A source checks its own data. What it hands over can be used without
-        further checks; if it cannot deliver that, it stops with a message.
+        further checks; if it cannot deliver that, it raises a PolygonSourceError.
         """
         # The three dots are the whole body: an agreement only describes.
         ...
@@ -76,7 +79,7 @@ class ImageSource(Protocol):
         Output: the RawImage: decoded, of the right size, with where it came from.
 
         A source checks the answer itself. If it cannot deliver a usable
-        picture, it raises an error; it never hands over a half picture.
+        picture, it raises an ImageSourceError; it never hands over a half picture.
         """
         ...
 
@@ -95,8 +98,8 @@ class ImageStore(Protocol):
         Input:  nothing. A store knows by itself where its tiles are.
         Output: dictionary tile id -> state, for every stored tile.
 
-        If the store cannot be reached, it raises an error. It never answers
-        "nothing stored" in that case: every tile would then be fetched again.
+        If the store cannot be reached, it raises an ImageStoreError. It never
+        answers "nothing stored" in that case: every tile would then be fetched again.
         """
         ...
 
@@ -107,7 +110,8 @@ class ImageStore(Protocol):
         Output: where it was stored.
 
         A store never overwrites a tile it has, and never keeps half a tile:
-        if saving fails, the tile counts as not stored.
+        if saving fails, it raises an ImageStoreError and the tile counts as
+        not stored.
         """
         ...
 
@@ -118,33 +122,87 @@ class ImageAcquisitionCoordinator:
     It knows only the agreements above, never the classes behind them: the
     factory (acquisition/factory.py) chooses those and hands them in.
 
-    Use:  coordinator = ImageAcquisitionCoordinator(polygon_source, image_store)
-          report = coordinator.run(dry_run=True)
+    Use:  coordinator = ImageAcquisitionCoordinator(polygon_source, image_source,
+                                                    image_store, max_failed_in_a_row=3)
+          report = coordinator.run(dry_run=False, limit=10, only="Hessen")
     """
 
-    def __init__(self, polygon_source: PolygonSource, image_store: ImageStore) -> None:
-        """Remember the parts. Nothing is read yet."""
+    def __init__(self, polygon_source: PolygonSource, image_source: ImageSource,
+                 image_store: ImageStore, max_failed_in_a_row: int) -> None:
+        """Remember the parts and when to give up a state. Nothing is read yet."""
         self.polygon_source = polygon_source
+        self.image_source = image_source
         self.image_store = image_store
+        self.max_failed_in_a_row = max_failed_in_a_row
 
-    def run(self, dry_run: bool) -> RunReport:
-        """One run: plan the tiles and compare them with the store.
+    def run(self, dry_run: bool, limit: int | None = None, only: str | None = None) -> RunReport:
+        """One run: plan, compare with the store and, unless dry_run, fetch what is missing.
 
         Input:  dry_run - True: plan and compare only, fetch nothing.
-        Output: the RunReport. The same numbers are written to the log.
+                limit   - at most this many tiles are fetched; None: no limit.
+                only    - fetch only the tiles of this state; None: all states.
+        Output: the RunReport. The same facts are written to the log.
 
-        Errors of the parts (polygon file, archive) are not caught here: they
-        stop the run before anything is written, and the entry point reports them.
+        A tile that cannot be fetched is logged and counted, and the run goes on.
+        If the polygons cannot be read or the store cannot be used, the run
+        stops; the report says why (RunReport.stopped). Tiles saved until then
+        are kept.
         """
-        if not dry_run:
-            raise NotImplementedError("fetching is built in step R9; use the dry run")
-        polygons = self.polygon_source.read_polygons()
-        plan = plan_tiles(polygons)
-        stored = self.image_store.stored_tiles()
-
+        # ⓪ plan once, and compare with what is stored
+        try:
+            polygons = self.polygon_source.read_polygons()
+            plan = plan_tiles(polygons)
+            stored = self.image_store.stored_tiles()
+        except (PolygonSourceError, ImageStoreError) as error:
+            logger.error("run stopped: %s", error)
+            return RunReport.stopped_early(str(error))
         report = summarise_plan(polygons, plan, stored)
         log_summary(report)
-        logger.info("dry run: nothing fetched")
+        if dry_run:
+            logger.info("dry run: nothing fetched")
+            return report
+
+        tiles = tiles_for_this_run(plan, report.to_fetch, only)
+        logger.info("fetching %d tiles%s%s", len(tiles),
+                    f" of {only}" if only else "", f", at most {limit}" if limit is not None else "")
+        fetched: list[str] = []
+        failed: list[TileFailure] = []
+        skipped: list[str] = []
+        stopped = ""
+        failed_in_a_row: dict[str, int] = {}
+        for number, tile in enumerate(tiles, start=1):
+            if limit is not None and len(fetched) >= limit:
+                break
+            # A state that failed too often in a row is not asked again in this run.
+            if failed_in_a_row.get(tile.land, 0) >= self.max_failed_in_a_row:
+                skipped.append(tile.tile_id)
+                continue
+            # ① fetch
+            try:
+                raw = self.image_source.fetch(tile)
+            except ImageSourceError as error:
+                failed.append(TileFailure(tile_id=tile.tile_id, land=tile.land, reason=str(error)))
+                logger.error("[%d/%d] %s failed: %s", number, len(tiles), tile.tile_id, error)
+                failed_in_a_row[tile.land] = failed_in_a_row.get(tile.land, 0) + 1
+                if failed_in_a_row[tile.land] == self.max_failed_in_a_row:
+                    logger.warning("%s: %d tiles failed in a row; its other tiles are skipped "
+                                   "in this run", tile.land, self.max_failed_in_a_row)
+                continue
+            # ② georeference, ③ save
+            try:
+                self.image_store.save(to_geotiff(raw))
+            except ImageStoreError as error:
+                stopped = str(error)
+                logger.error("run stopped: %s", error)
+                break
+            failed_in_a_row[tile.land] = 0
+            fetched.append(tile.tile_id)
+            logger.info("[%d/%d] %s %s fetched (%.1f s)", number, len(tiles), tile.tile_id,
+                        tile.land, raw.seconds)
+
+        report = dataclasses.replace(report, fetched=tuple(fetched), failed=tuple(failed),
+                                     skipped=tuple(skipped), stopped=stopped)
+        log_result(report, not_tried=len(tiles) - len(fetched) - len(failed) - len(skipped))
         return report
 
 
@@ -174,3 +232,17 @@ def log_summary(report: RunReport) -> None:
         logger.info("%d stored tiles are no longer planned (kept; ids in the log file)",
                     len(report.stored_not_planned))
         logger.debug("no longer planned: %s", ", ".join(report.stored_not_planned))
+
+
+def log_result(report: RunReport, not_tried: int) -> None:
+    """Write the result of the fetch into the log, for people.
+
+    Input:  report    - the RunReport after the fetch.
+            not_tried - tiles of this run not asked for (limit reached or run stopped).
+    """
+    logger.info("result: %d fetched, %d failed, %d skipped (state given up), %d not tried",
+                len(report.fetched), len(report.failed), len(report.skipped), not_tried)
+    if report.failed:
+        states = sorted({failure.land for failure in report.failed})
+        logger.info("failed tiles in: %s (reasons above); start the same command again "
+                    "later to fetch them", ", ".join(states))

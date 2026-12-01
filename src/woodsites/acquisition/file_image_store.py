@@ -16,6 +16,10 @@ This file is the first version of the agreement ImageStore in
 acquisition/coordinator.py. A later version could keep the same facts in a
 database instead of manifest.csv; the coordinator would not notice.
 
+The archive usually lies on a network drive, which can drop out (VPN, standby).
+While saving, the store waits for it to come back instead of failing at once;
+the time is a setting ([archive] wait_for_drive_min).
+
 Roles (docs/oop-roles.md): FileImageStore is the repository; manifest_row is
 the mapper from the program's GeoTIFF to the manifest's columns.
 """
@@ -24,12 +28,14 @@ import csv
 import hashlib
 import logging
 import re
+import time
+from collections.abc import Callable
 from pathlib import Path
 
 from osgeo import gdal, osr
 
 from woodsites.acquisition import grid
-from woodsites.acquisition.domain import GeoTIFF, Tile
+from woodsites.acquisition.domain import GeoTIFF, ImageStoreError, Tile
 from woodsites.acquisition.states import STATES, state_code
 
 gdal.UseExceptions()
@@ -65,8 +71,11 @@ OVERVIEW_LEVELS = [2, 4, 8]
 MOSTLY_EMPTY = 0.5
 MOSTLY_EMPTY_NOTE = "mostly empty - check"
 
+# While waiting for a dropped network drive, look again this often (seconds).
+CHECK_EVERY_S = 30
 
-class ArchiveError(Exception):
+
+class ArchiveError(ImageStoreError):
     """The archive or its manifest cannot be used. The message says what to do."""
 
 
@@ -231,14 +240,71 @@ def append_row(manifest: Path, row: dict[str, str]) -> None:
 class FileImageStore:
     """The archive folder with its manifest.csv, as an image store.
 
-    Use:  store = FileImageStore(Path("path/to/archive"))
+    Use:  store = FileImageStore(Path("path/to/archive"), wait_for_drive_s=1800)
           stored = store.stored_tiles()
           path = store.save(geotiff)
+
+    wait_for_drive_s: how long save waits for a dropped archive folder (0: not
+    at all). wait is the waiting itself (time.sleep; a stand-in in tests).
     """
 
-    def __init__(self, archive: Path) -> None:
-        """Remember the archive folder. Nothing is opened yet."""
+    def __init__(self, archive: Path, wait_for_drive_s: float = 0.0,
+                 wait: Callable[[float], None] = time.sleep) -> None:
+        """Remember the archive folder and how long to wait for it. Nothing is opened yet."""
         self.archive = archive
+        self.wait_for_drive_s = wait_for_drive_s
+        self.wait = wait
+
+    def wait_for_archive(self) -> None:
+        """Return when the archive folder is there; wait for it if it has dropped out.
+
+        Raises ArchiveError if it is not back within wait_for_drive_s.
+        """
+        if self.archive.is_dir():
+            return
+        logger.warning("archive folder %s not reachable; waiting up to %.0f min",
+                       self.archive, self.wait_for_drive_s / 60)
+        waited = 0.0
+        while waited < self.wait_for_drive_s:
+            self.wait(CHECK_EVERY_S)
+            waited += CHECK_EVERY_S
+            if self.archive.is_dir():
+                logger.warning("archive folder back after %.1f min, going on", waited / 60)
+                return
+        raise ArchiveError(
+            f"archive folder not found: {self.archive} (waited {waited / 60:.0f} min)\n"
+            f"Is the network drive connected (VPN)? Finished tiles are kept: start the "
+            f"same command again later.")
+
+    def set_aside(self, orphan: Path) -> None:
+        """Rename a tile file without a manifest row to <name>.orphan, for a person to check.
+
+        Such a file is complete (a .tif only appears after it was written whole),
+        but by the manifest's rule it is not stored. It is kept, not overwritten.
+        """
+        target = orphan.with_name(orphan.name + ".orphan")
+        if target.exists():
+            raise ArchiveError(f"{orphan} has no manifest row and {target.name} exists "
+                               f"already: check both files by hand.")
+        orphan.rename(target)
+        logger.warning("%s had no manifest row (a run stopped halfway); kept as %s, "
+                       "the tile is fetched again", orphan, target.name)
+
+    def write_tile(self, geotiff: GeoTIFF, file: str) -> Path:
+        """Write the file under its .part name, rename it, add the manifest row."""
+        final = self.archive / file
+        final.parent.mkdir(exist_ok=True)
+        part = final.with_name(final.name + ".part")
+        # A .part file is what a crashed run leaves behind; it is never a usable tile.
+        part.unlink(missing_ok=True)
+        write_tiff(part, geotiff)
+        checksum = file_sha256(part)
+        part.rename(final)
+        logger.debug("written %s", final)
+        append_row(self.archive / MANIFEST_NAME,
+                   manifest_row(geotiff, file, final.stat().st_size, checksum))
+        logger.debug("manifest row added for %s", geotiff.raw.tile.tile_id)
+        return final
 
     def stored_tiles(self) -> dict[str, str]:
         """All tiles in the archive (see ImageStore for the output).
@@ -264,29 +330,26 @@ class FileImageStore:
 
         Output: the path of the stored file.
 
-        Raises ArchiveError if the archive folder is missing, or if the tile is
-        stored already: a tile is never overwritten. A file without a manifest
-        row (a crash between rename and row) is reported, not repaired here.
+        Raises ArchiveError if the tile is stored already (a tile is never
+        overwritten), or if the archive folder is gone and does not come back
+        within wait_for_drive_s. A file without a manifest row is set aside as
+        .orphan and the tile is written anew.
         """
         tile = geotiff.raw.tile
-        # Also checks that the folder is there and the manifest is readable.
-        stored = self.stored_tiles()
-        if tile.tile_id in stored:
+        self.wait_for_archive()
+        # Also checks that the manifest is readable.
+        if tile.tile_id in self.stored_tiles():
             raise ArchiveError(f"{tile.tile_id} is stored already; a tile is never overwritten")
         file = tile_file(tile)
-        final = self.archive / file
-        if final.exists():
-            raise ArchiveError(f"{final} exists but has no row in {MANIFEST_NAME}: "
-                               f"a run stopped halfway. Check the file by hand.")
-        final.parent.mkdir(exist_ok=True)
-        part = final.with_name(final.name + ".part")
-        # A .part file is what a crashed run leaves behind; it is never a usable tile.
-        part.unlink(missing_ok=True)
-        write_tiff(part, geotiff)
-        checksum = file_sha256(part)
-        part.rename(final)
-        logger.debug("written %s", final)
-        append_row(self.archive / MANIFEST_NAME,
-                   manifest_row(geotiff, file, final.stat().st_size, checksum))
-        logger.debug("manifest row added for %s", tile.tile_id)
-        return final
+        # Two tries: if the drive drops out while writing, wait for it and write again.
+        for attempt in (1, 2):
+            final = self.archive / file
+            if final.exists():
+                self.set_aside(final)
+            try:
+                return self.write_tile(geotiff, file)
+            except (OSError, RuntimeError) as error:      # GDAL reports write errors as RuntimeError
+                if attempt == 2 or self.archive.is_dir():
+                    raise ArchiveError(f"{tile.tile_id}: writing failed: {error}") from None
+                self.wait_for_archive()
+        raise AssertionError("not reached")

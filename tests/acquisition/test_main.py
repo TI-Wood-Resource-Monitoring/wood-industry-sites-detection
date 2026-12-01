@@ -5,8 +5,8 @@
 # The last line must say "passed" and nothing "failed".
 #
 # main only puts the parts in order. These tests replace the settings reader,
-# the log setup and the factory by stand-ins (pytest's monkeypatch), so no
-# settings file, polygon file or archive is needed, and nothing is written.
+# the log setup, the factory and keep_awake by stand-ins (pytest's monkeypatch),
+# so no settings file, polygon file, archive or server is needed.
 
 import logging
 from pathlib import Path
@@ -14,8 +14,7 @@ from pathlib import Path
 import pytest
 
 from woodsites.acquisition import main as main_module
-from woodsites.acquisition.file_image_store import ArchiveError
-from woodsites.acquisition.polygon_file import PolygonFileError
+from woodsites.acquisition.domain import RunReport, TileFailure
 from woodsites.acquisition.settings import Settings, SettingsError
 
 SETTINGS = Settings(
@@ -28,26 +27,35 @@ SETTINGS = Settings(
     log_overwrite=False,
     wms_timeout_s=120.0,
     wms_retries=4,
+    wms_pause_s=0.3,
+    wms_max_failed_in_a_row=3,
+    archive_wait_for_drive_min=30.0,
 )
+
+GOOD = RunReport(polygons=1, sites=1, planned=1, planned_per_state={"Hessen": 1}, stored_total=0,
+                 already_stored=0, to_fetch=("f01_E0000000_N0000000",),
+                 to_fetch_per_state={"Hessen": 1}, state_mismatches=(), stored_not_planned=())
 
 
 class StandInCoordinator:
-    """Records how it was run; raises the error it was given, if any."""
+    """Records how it was run; gives back the report it was given."""
 
-    def __init__(self, error=None):
+    def __init__(self, report=GOOD, error=None):
+        self.report = report
         self.error = error
         self.runs = []
 
-    def run(self, dry_run):
-        self.runs.append(dry_run)
+    def run(self, dry_run, limit=None, only=None):
+        self.runs.append({"dry_run": dry_run, "limit": limit, "only": only})
         if self.error is not None:
             raise self.error
+        return self.report
 
 
 @pytest.fixture
 def stand_ins(monkeypatch):
-    """Replace settings, log setup and factory; give back what the factory was asked."""
-    asked = {"coordinator": StandInCoordinator()}
+    """Replace settings, log setup, factory and keep_awake; give back what was asked."""
+    asked = {"coordinator": StandInCoordinator(), "awake": []}
 
     def fake_factory(settings, real):
         asked["settings"], asked["real"] = settings, real
@@ -56,6 +64,7 @@ def stand_ins(monkeypatch):
     monkeypatch.setattr(main_module, "read_settings", lambda: SETTINGS)
     monkeypatch.setattr(main_module, "configure_logging", lambda log_file, overwrite: None)
     monkeypatch.setattr(main_module, "create_coordinator", fake_factory)
+    monkeypatch.setattr(main_module, "keep_awake", lambda on: asked["awake"].append(on))
     return asked
 
 
@@ -64,7 +73,8 @@ def test_dry_run_on_the_scratch_archive(stand_ins, caplog):
     assert main_module.main(["--dry-run"]) == 0
     assert stand_ins["real"] is False
     assert stand_ins["settings"] is SETTINGS
-    assert stand_ins["coordinator"].runs == [True]
+    assert stand_ins["coordinator"].runs == [{"dry_run": True, "limit": None, "only": None}]
+    assert stand_ins["awake"] == []                       # a dry run does not keep Windows awake
     assert "start: dry run on the scratch archive" in caplog.text
     assert "scratch_archive" in caplog.text
 
@@ -76,16 +86,28 @@ def test_real_reaches_the_factory(stand_ins, caplog):
     assert "REAL archive" in caplog.text
 
 
-def test_without_dry_run_nothing_happens(stand_ins, capsys):
-    assert main_module.main([]) == 2
-    assert "--dry-run" in capsys.readouterr().err
-    assert "real" not in stand_ins             # the factory was not asked
+def test_fetch_with_only_and_limit(stand_ins, caplog):
+    caplog.set_level(logging.INFO)
+    assert main_module.main(["--only", "Hessen", "--limit", "2"]) == 0
+    assert stand_ins["coordinator"].runs == [{"dry_run": False, "limit": 2, "only": "Hessen"}]
+    assert stand_ins["awake"] == [True, False]
+    assert "start: fetch on the scratch archive" in caplog.text
 
 
-def test_unknown_option_stops(stand_ins):
+def test_windows_may_sleep_again_after_an_error(stand_ins):
+    stand_ins["coordinator"] = StandInCoordinator(error=TypeError("a bug"))
+    with pytest.raises(TypeError):
+        main_module.main([])
+    assert stand_ins["awake"] == [True, False]
+
+
+@pytest.mark.parametrize("options", [["--only", "Hesse"], ["--limit", "0"], ["--limit", "two"],
+                                     ["--fetch-everything"]])
+def test_wrong_options_stop(stand_ins, options):
     with pytest.raises(SystemExit) as caught:
-        main_module.main(["--dry-run", "--fetch-everything"])
+        main_module.main(options)
     assert caught.value.code == 2
+    assert "real" not in stand_ins                         # the factory was not asked
 
 
 def test_wrong_settings_go_to_the_console(monkeypatch, capsys):
@@ -96,10 +118,13 @@ def test_wrong_settings_go_to_the_console(monkeypatch, capsys):
     assert "section [logging] is missing" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("error", [PolygonFileError("polygon file not found: x.gpkg"),
-                                   ArchiveError("archive folder not found: y")])
-def test_a_stopped_run_is_logged(stand_ins, caplog, error):
-    stand_ins["coordinator"] = StandInCoordinator(error)
+def test_a_stopped_run_gives_code_1(stand_ins):
+    stand_ins["coordinator"] = StandInCoordinator(RunReport.stopped_early("archive folder not found"))
     assert main_module.main(["--dry-run"]) == 1
-    errors = [r.getMessage() for r in caplog.records if r.levelno == logging.ERROR]
-    assert errors == [f"run stopped: {error}"]
+
+
+def test_failed_tiles_give_code_1(stand_ins):
+    failure = TileFailure(tile_id="f01_E0000000_N0000000", land="Hessen", reason="server said no")
+    report = RunReport(**{**GOOD.__dict__, "failed": (failure,)})
+    stand_ins["coordinator"] = StandInCoordinator(report)
+    assert main_module.main([]) == 1

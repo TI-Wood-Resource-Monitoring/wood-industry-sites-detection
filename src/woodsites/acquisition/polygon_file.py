@@ -25,7 +25,7 @@ from osgeo import ogr
 
 from woodsites.acquisition import grid
 from woodsites.acquisition import states
-from woodsites.acquisition.domain import Polygon
+from woodsites.acquisition.domain import Polygon, PolygonSourceError
 
 # Without this line GDAL reports many problems only by handing back "nothing",
 # and the mistake shows up much later at a different place. With it, GDAL
@@ -40,7 +40,7 @@ POLYGON_LAYER = "dop20_polygons"
 NEEDED_FIELDS = ["new_id", "site_id", "land", "triage"]
 
 
-class PolygonFileError(Exception):
+class PolygonFileError(PolygonSourceError):
     """The polygon file cannot be used. The message says what to correct."""
 
 

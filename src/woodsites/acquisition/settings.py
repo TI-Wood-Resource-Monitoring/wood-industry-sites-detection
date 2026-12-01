@@ -4,7 +4,8 @@ Two private files hold everything that differs from computer to computer.
 Neither is part of the repository; the templates are the *.example.toml files.
 
 - configs/config.toml: the paths (polygon file, archive, scratch archive),
-  the log file and how patiently map servers are asked ([wms]). On another computer the variable WOODSITES_CONFIG can name a
+  the log file, how patiently map servers are asked ([wms]) and how long to
+  wait for a dropped archive drive ([archive]). On another computer the variable WOODSITES_CONFIG can name a
   different file.
 - wms_services.toml, in the same folder as config.toml: one entry per map
   server (WMS) and the name the program gives itself towards the servers.
@@ -23,7 +24,7 @@ import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeGuard
 
 from woodsites.acquisition.states import STATES
 
@@ -83,6 +84,9 @@ class Settings:
     log_overwrite: bool
     wms_timeout_s: float   # seconds to wait for one answer of a map server
     wms_retries: int       # further tries after a failed one
+    wms_pause_s: float     # seconds to wait after every answer (politeness)
+    wms_max_failed_in_a_row: int   # then a state is given up for the run
+    archive_wait_for_drive_min: float   # minutes to wait for a dropped archive drive
 
 
 def settings_file_path() -> Path:
@@ -118,6 +122,20 @@ def read_toml(path: Path, hint: str) -> dict[str, Any]:
             return tomllib.load(file)
         except tomllib.TOMLDecodeError as error:
             raise SettingsError(f"{path} is not valid TOML: {error}") from error
+
+
+def is_number(value: Any) -> TypeGuard[int | float]:
+    """True for a whole or decimal number. In Python true and false are also
+    numbers (1 and 0); they do not count here.
+
+    TypeGuard tells the type checker that after a True answer the value is a
+    number, so a comparison like value > 0 is allowed."""
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def is_whole_number(value: Any) -> TypeGuard[int]:
+    """True for a whole number (not true or false)."""
+    return isinstance(value, int) and not isinstance(value, bool)
 
 
 def is_text(value: Any) -> bool:
@@ -164,16 +182,35 @@ def wms_problems(section: Any) -> list[str]:
     Output: one line per problem; empty list if all is well.
     """
     if not isinstance(section, dict):
-        return ["section [wms] is missing (timeout_s, retries)"]
+        return ["section [wms] is missing (timeout_s, retries, pause_s, max_failed_in_a_row)"]
     problems = []
     timeout = section.get("timeout_s")
-    # In Python true and false are also numbers (1 and 0); they must not count here.
-    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+    if not is_number(timeout) or timeout <= 0:
         problems.append("[wms] timeout_s must be a number of seconds greater than 0")
     retries = section.get("retries")
-    if isinstance(retries, bool) or not isinstance(retries, int) or retries < 0:
+    if not is_whole_number(retries) or retries < 0:
         problems.append("[wms] retries must be a whole number, 0 or more")
+    pause = section.get("pause_s")
+    if not is_number(pause) or pause < 0:
+        problems.append("[wms] pause_s must be a number of seconds, 0 or more")
+    failed = section.get("max_failed_in_a_row")
+    if not is_whole_number(failed) or failed < 1:
+        problems.append("[wms] max_failed_in_a_row must be a whole number, 1 or more")
     return problems
+
+
+def archive_problems(section: Any) -> list[str]:
+    """Problems of the section [archive].
+
+    Input:  the section [archive] as read from the file (may be missing: None).
+    Output: one line per problem; empty list if all is well.
+    """
+    if not isinstance(section, dict):
+        return ["section [archive] is missing (wait_for_drive_min)"]
+    minutes = section.get("wait_for_drive_min")
+    if not is_number(minutes) or minutes < 0:
+        return ["[archive] wait_for_drive_min must be a number of minutes, 0 or more"]
+    return []
 
 
 def service_problems(land: str, entry: Any) -> list[str]:
@@ -251,7 +288,7 @@ def settings_from_tables(config: dict[str, Any], servers: dict[str, Any],
     """
     problems = [f"{config_name}: {line}" for line in
                 path_problems(config.get("paths")) + logging_problems(config.get("logging"))
-                + wms_problems(config.get("wms"))]
+                + wms_problems(config.get("wms")) + archive_problems(config.get("archive"))]
     problems += [f"{servers_name}: {line}" for line in server_table_problems(servers)]
     if problems:
         raise SettingsError("the settings are not usable:\n- " + "\n- ".join(problems))
@@ -273,6 +310,9 @@ def settings_from_tables(config: dict[str, Any], servers: dict[str, Any],
         log_overwrite=config["logging"]["log_overwrite"],
         wms_timeout_s=float(config["wms"]["timeout_s"]),
         wms_retries=config["wms"]["retries"],
+        wms_pause_s=float(config["wms"]["pause_s"]),
+        wms_max_failed_in_a_row=config["wms"]["max_failed_in_a_row"],
+        archive_wait_for_drive_min=float(config["archive"]["wait_for_drive_min"]),
     )
 
 

@@ -291,3 +291,26 @@ def test_picker_asks_the_source_of_the_tiles_state():
 def test_picker_without_a_source_for_the_state():
     with pytest.raises(WmsError, match="no image source for Hessen"):
         ImageSourcePicker({}).fetch(TILE)
+
+
+# --- pause and error family ------------------------------------------------------------------
+
+def test_pause_after_each_answer(tmp_path):
+    server = StandInServer((picture(tmp_path), "image/jpeg"))
+    wait = StandInWait()
+    WmsClient(SERVICE, "Example project", timeout_s=10, retries=4, pause_s=0.3,
+              send=server.send, wait=wait).fetch(TILE)
+    assert wait.seconds == [0.3]
+
+
+def test_no_pause_when_set_to_0(tmp_path):
+    server = StandInServer((picture(tmp_path), "image/jpeg"))
+    wait = StandInWait()
+    client(server, wait=wait).fetch(TILE)
+    assert wait.seconds == []
+
+
+def test_wms_errors_belong_to_the_image_source_family():
+    from woodsites.acquisition.domain import ImageSourceError
+    assert issubclass(WmsError, ImageSourceError)
+    assert issubclass(TemporaryWmsError, ImageSourceError)

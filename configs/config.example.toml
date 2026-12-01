@@ -39,3 +39,13 @@ timeout_s = 120
 # How many more tries after a failed answer (busy server, lost connection).
 # The waits between tries double: 2, 4, 8, 16 s.
 retries   = 4
+# Seconds to wait after every answer, so a server is not asked without a break.
+pause_s   = 0.3
+# After this many failed tiles in a row, a state is given up for the rest of the
+# run (a server that is down is not asked hundreds of times).
+max_failed_in_a_row = 3
+
+[archive]
+# Minutes to wait while fetching if the archive's network drive drops out
+# (VPN, standby). Finished tiles are kept either way.
+wait_for_drive_min = 30

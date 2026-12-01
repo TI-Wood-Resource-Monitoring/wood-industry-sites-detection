@@ -1,12 +1,12 @@
 """The factory of Module 1: builds every part once and wires them together.
 
-This is the only place that knows the concrete classes (PolygonFile,
-FileImageStore, later WmsClient). The coordinator only knows the agreements
+This is the only place that knows the concrete classes (PolygonFile, WmsClient,
+ImageSourcePicker, FileImageStore). The coordinator only knows the agreements
 (protocols). To exchange a part, for example the manifest for a database, one
 line here changes and nothing else.
 
 Building opens nothing: the classes only remember their settings. Files are
-read when the coordinator runs.
+read and servers asked when the coordinator runs.
 """
 
 from pathlib import Path
@@ -15,6 +15,7 @@ from woodsites.acquisition.coordinator import ImageAcquisitionCoordinator
 from woodsites.acquisition.file_image_store import FileImageStore
 from woodsites.acquisition.polygon_file import PolygonFile
 from woodsites.acquisition.settings import Settings
+from woodsites.acquisition.wms_client import ImageSourcePicker, WmsClient
 
 
 def chosen_archive(settings: Settings, real: bool) -> Path:
@@ -37,8 +38,19 @@ def create_coordinator(settings: Settings, real: bool) -> ImageAcquisitionCoordi
             real     - True: work with the real archive; False: with the
                        scratch archive (see chosen_archive).
     Output: the coordinator, ready to run.
+
+    One WmsClient per server of the server table; the ImageSourcePicker hands
+    each tile to the client of its state, so the coordinator sees one source.
     """
+    clients = {
+        land: WmsClient(service, settings.user_agent, settings.wms_timeout_s,
+                        settings.wms_retries, pause_s=settings.wms_pause_s)
+        for land, service in settings.services.items()
+    }
     return ImageAcquisitionCoordinator(
         polygon_source=PolygonFile(settings.polygons_gpkg),
-        image_store=FileImageStore(chosen_archive(settings, real)),
+        image_source=ImageSourcePicker(clients),
+        image_store=FileImageStore(chosen_archive(settings, real),
+                                   wait_for_drive_s=settings.archive_wait_for_drive_min * 60),
+        max_failed_in_a_row=settings.wms_max_failed_in_a_row,
     )

@@ -10,7 +10,12 @@ the others noticing.
 was planned stays exactly as planned; a mistake cannot creep in later.
 
 RawImage is a picture as an image source delivers it, before it is
-georeferenced. StateMismatch and RunReport describe the result of a run.
+georeferenced. StateMismatch, TileFailure and RunReport describe the result of
+a run.
+
+The three error families belong to the three agreements (protocols) in
+coordinator.py, like their methods: a source or store raises an error of its
+family, and the coordinator can handle it without knowing the concrete class.
 
 GeoTIFF is a picture with its place on the ground, ready to be stored.
 """
@@ -21,6 +26,18 @@ import numpy as np
 from osgeo import ogr
 
 from woodsites.acquisition import grid
+
+
+class PolygonSourceError(Exception):
+    """The polygons cannot be delivered (e.g. the polygon file is faulty)."""
+
+
+class ImageSourceError(Exception):
+    """The picture of ONE tile cannot be delivered (e.g. the server failed)."""
+
+
+class ImageStoreError(Exception):
+    """The store cannot be used (e.g. the archive folder is gone)."""
 
 
 @dataclass(frozen=True)
@@ -142,6 +159,15 @@ class StateMismatch:
 
 
 @dataclass(frozen=True)
+class TileFailure:
+    """A tile that could not be fetched in this run, and why."""
+
+    tile_id: str
+    land: str
+    reason: str
+
+
+@dataclass(frozen=True)
 class RunReport:
     """The result of one run, for the program (the log is for people).
 
@@ -156,7 +182,13 @@ class RunReport:
     state_mismatches   - stored tiles whose planned state differs
     stored_not_planned - stored tiles no polygon needs any more (kept, only reported)
 
-    The numbers of fetched and failed tiles follow with the fetch (R9).
+    fetched            - tiles fetched and stored in this run
+    failed             - tiles that could not be fetched, with the reason
+    skipped            - tiles not tried because their state was given up for
+                         this run (too many failures in a row)
+    stopped            - why the run stopped early; "" if it did not
+
+    The last four stay empty in a dry run.
     """
 
     polygons: int
@@ -169,3 +201,14 @@ class RunReport:
     to_fetch_per_state: dict[str, int]
     state_mismatches: tuple[StateMismatch, ...]
     stored_not_planned: tuple[str, ...]
+    fetched: tuple[str, ...] = ()
+    failed: tuple[TileFailure, ...] = ()
+    skipped: tuple[str, ...] = ()
+    stopped: str = ""
+
+    @classmethod
+    def stopped_early(cls, reason: str) -> "RunReport":
+        """The report of a run that stopped before the plan could be compared."""
+        return cls(polygons=0, sites=0, planned=0, planned_per_state={}, stored_total=0,
+                   already_stored=0, to_fetch=(), to_fetch_per_state={},
+                   state_mismatches=(), stored_not_planned=(), stopped=reason)

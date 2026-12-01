@@ -244,3 +244,17 @@ def summarise_plan(polygons: list[Polygon], plan: dict[str, Tile],
         state_mismatches=tuple(state_mismatches(plan, stored)),
         stored_not_planned=tuple(stored_not_planned(plan, stored)),
     )
+
+
+def tiles_for_this_run(plan: dict[str, Tile], to_fetch: tuple[str, ...],
+                       only: str | None) -> list[Tile]:
+    """The tiles a fetch run asks for, in the order it asks for them.
+
+    Input:  plan     - tile id -> Tile, from plan_tiles.
+            to_fetch - the tile ids not stored yet (RunReport.to_fetch).
+            only     - a state name: only its tiles; None: all states.
+    Output: the tiles, sorted by state and tile id (as the old script), so a
+            run works through one server after the other.
+    """
+    tiles = [plan[tile_id] for tile_id in to_fetch if only is None or plan[tile_id].land == only]
+    return sorted(tiles, key=lambda tile: (tile.land, tile.tile_id))
