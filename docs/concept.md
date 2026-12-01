@@ -105,23 +105,23 @@ Plan tiles from polygons, then fetch, georeference and save each tile.
 
 | Topic                  | State                                                                                                                    |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Package path           | ⬜ flat (`src/acquisition/`, `src/preparation/`, …) or below a common package, e.g. `src/woodsites/`              |
-| Shared code            | ⬜ where code used by several modules lives (e.g. grid and tile IDs, domain types), without modules importing each other |
-| WMS password           | ✅ stored in `authentification/` (git-ignored), never in `configs/` or in a log; read into `Settings` by `read_settings()` in `main`. ⬜ file format and per-service structure |
-| Several WMS services   | ⬜ the factory builds one `WmsClient` per service, each with its own credentials                                         |
-| `metadata.db`        | ⬜ format (e.g. SQLite) and fields (source, fetch time, checksum, flight date, image ↔ polygon)                         |
-| Resume after a crash   | ⬜ skip tiles already in `metadata.db`; never overwrite an existing tile                                               |
-| Safe writes            | ⬜ write to a temporary file, rename when complete, then add the row                                                     |
-| WMS failures           | ⬜ timeouts, retries with backoff, recognising error responses with HTTP 200                                             |
-| Domain types           | ⬜ small dataclasses for `Tile`, `Polygon`, `RawImage`, `GeoTIFF`, `RunReport` instead of dictionaries         |
-| Command line           | ⬜ e.g. `--dry-run` (plan only), `--limit`                                                                           |
+| Package path           | ✅ one package `src/woodsites/<module>/` ([decision 0001](decisions/0001-one-package-shared-code.md)) |
+| Shared code            | ✅ lives in the module that uses it; moves to `util` when a second module needs it ([0001](decisions/0001-one-package-shared-code.md)) |
+| WMS password           | ✅ postponed until a service needs one: none does so far; the plan above stays ([0006](decisions/0006-credentials-postponed.md)) |
+| Several WMS services   | ✅ server table `configs/wms_services.toml` (one entry per state); the factory builds one `WmsClient` per entry behind one `ImageSourcePicker` |
+| `metadata.db`        | ✅ for now `manifest.csv` behind the `ImageStore` protocol ([0002](decisions/0002-manifest-csv-instead-of-database.md), [contract](contracts/manifest.md)) |
+| Resume after a crash   | ✅ stored tiles (manifest row) are skipped and never overwritten ([0004](decisions/0004-scratch-archive-never-overwrite.md)) |
+| Safe writes            | ✅ `.tif.part` → checksum → rename → manifest row; a file without a row is set aside ([0004](decisions/0004-scratch-archive-never-overwrite.md)) |
+| WMS failures           | ✅ timeout and retries with backoff (settings `[wms]`); error answers with HTTP 200 recognised; error families per protocol ([0003](decisions/0003-error-families-per-protocol.md)) |
+| Domain types           | ✅ frozen dataclasses `Polygon`, `Tile`, `RawImage`, `GeoTIFF`, `RunReport` (+ `StateMismatch`, `TileFailure`) in `domain.py` |
+| Command line           | ✅ `--dry-run`, `--real`, `--only <state>`, `--limit N` (see README) |
 | Prediction imagery     | ⬜ second tile plan in Module 1: tiles for a whole area instead of from polygons                                         |
 | Module 2 internals     | ⬜ chips, labels, dataset format for the model, split into training and validation                                       |
 | Modules 3–5 internals | ⬜ framework and weights format (3), result format (4), review tool (5)                                                  |
 | Evaluation             | ⬜ which module measures model quality against a test set (3 or 5)                                                       |
 | Review feedback        | ⬜ whether and how review decisions flow back as new polygons into Module 1                                              |
 | Running the pipeline   | ⬜ one command per module, or a small runner that calls the modules in order                                             |
-| Tooling                | ⬜ `pyproject.toml`, ruff, pytest, type checker in CI                                                                  |
+| Tooling                | ✅ `pyproject.toml`, pytest, mypy (run by hand). ⬜ ruff; CI                                                          |
 
 ## 6. Glossary
 
