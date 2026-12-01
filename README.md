@@ -4,7 +4,7 @@
 
 [![Status: Work in Progress](https://img.shields.io/badge/status-work%20in%20progress-orange)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org)
+[![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-blue)](https://www.python.org)
 
 *Note: This repository is at the **project start phase**. The code, structure, pipelines, and documentation are under active initial development and are subject to significant changes.*
 
@@ -36,36 +36,42 @@ The **main objective is the reliable identification and georeferencing of wood i
 ```text
 wood-industry-sites-detection/
 ├── data/                       # Local data, never committed [gitignored]
-│   ├── raw/                    # Module 1 output: polygon GeoPackage, GeoTIFF tiles, metadata.db
+│   ├── raw/                    # Module 1 output: polygon GeoPackage; image archive (GeoTIFF tiles + manifest.csv, see docs/contracts/)
 │   ├── processed/              # Module 2 output: training/ and prediction/ data in model format
 │   ├── weights/                # Module 3 output: trained models
 │   ├── results/                # Module 4 output: detections
 │   └── review/                 # Module 5 output: human decisions on the results
-├── docs/                       # Architecture concept, coding roles, architecture diagram
-├── src/                        # Source code, one package per module
-│   ├── acquisition/            # Module 1: fetch and store imagery
+├── docs/                       # Architecture concept, coding roles, diagrams
+│   ├── contracts/              # File layouts passed between modules
+│   └── decisions/              # Decisions that shape the code
+├── src/woodsites/              # Source code: one installable package, one subpackage per module
+│   ├── acquisition/            # Module 1: fetch and store imagery (built)
 │   ├── preparation/            # Module 2: chips and model input
 │   ├── training/               # Module 3: model training
 │   ├── prediction/             # Module 4: detection on new areas
-│   └── review/                 # Module 5: confirm or reject detections
-├── configs/                    # Settings: paths, WMS access, logging
-├── authentification/           # Credentials, e.g. WMS account and password [gitignored]
+│   ├── review/                 # Module 5: confirm or reject detections
+│   └── manual_qgis_helpers/    # Helpers for drawing polygons in QGIS (not a pipeline module)
+├── configs/                    # Settings: paths, map servers, logging (*.example.toml are the templates)
+├── authentification/           # Credentials, once a service needs them; none does yet [gitignored]
 ├── logs/                       # One log file per module [gitignored]
-├── tests/                      # Unit tests
-├── requirements.txt            # Python dependencies
+├── tests/                      # Unit tests, one folder per module (pytest)
+├── pyproject.toml              # Package definition and dependencies
+├── requirements.txt            # The same dependencies, for pip install -r
 ├── LICENSE                     # MIT License
 └── README.md                   # Project documentation
 ```
 
-The package path is still open: flat as shown, or below a common package (e.g. `src/woodsites/`); see [concept.md §5](docs/concept.md#5-open-decisions).
+All modules live in one package `woodsites`; see [docs/decisions/0001](docs/decisions/0001-one-package-shared-code.md).
 
 ---
 
 ## ⚙️ Getting Started
 
 ### Prerequisites
-* Python … or higher
-* …
+* Python 3.12 or higher **with GDAL** (Python bindings `osgeo`). GDAL cannot be installed
+  reliably with pip on Windows; use the Python that comes with QGIS / OSGeo4W (on Windows:
+  the *OSGeo4W Shell*) or a conda environment with `gdal`.
+* numpy (included in QGIS / OSGeo4W).
 
 ### Installation (Initial Setup)
 1. **Clone the repository:**
@@ -74,15 +80,25 @@ The package path is still open: flat as shown, or below a common package (e.g. `
    cd wood-industry-sites-detection
    ```
 
-2. **Create and activate a virtual environment:**
+2. **Install the package** (editable, with the test tools), in the Python that has GDAL:
    ```bash
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
+   python -m pip install --user -e .[dev]
    ```
+   (`pip install -r requirements.txt` installs the same dependencies without the package.)
 
-3. **Install the dependencies:**
+3. **Create the two settings files** from their templates and fill in your paths and map
+   servers (both files are git-ignored):
    ```bash
-   pip install -r requirements.txt
+   copy configs\config.example.toml configs\config.toml                 # Windows
+   copy configs\wms_services.example.toml configs\wms_services.toml
+   ```
+   Another settings file can be named in the environment variable `WOODSITES_CONFIG`; the
+   server table must lie next to it.
+
+4. **Run the tests** from the repository folder; the last line must say "passed":
+   ```bash
+   python -m pytest
+   python -m mypy
    ```
 
 ---
@@ -90,10 +106,23 @@ The package path is still open: flat as shown, or below a common package (e.g. `
 ## 🚀 Usage (Draft Workflows)
 
 ### 1. Acquisition
-Plans tiles from the site polygons, fetches each tile from the WMS, saves it as a GeoTIFF and records it in `metadata.db`. Each run ends with a summary (fetched, skipped, failed).
+Plans tiles from the site polygons, compares the plan with the image archive, fetches every
+missing tile from the WMS of its federal state, saves it as a GeoTIFF and records it in the
+archive's `manifest.csv` ([format](docs/contracts/manifest.md)). Run from the repository folder:
 ```bash
-# Workflow example to be defined
+python -m woodsites.acquisition --dry-run            # plan and compare only (scratch archive)
+python -m woodsites.acquisition --dry-run --real     # plan and compare with the real archive (read-only)
+python -m woodsites.acquisition                      # fetch what is missing into the scratch archive
+python -m woodsites.acquisition --only Hessen --limit 10   # one state, at most 10 tiles
+python -m woodsites.acquisition --real               # fetch what is missing into the REAL archive
 ```
+* Without `--real` nothing is written into the real archive; a stored tile is never
+  overwritten ([decision 0004](docs/decisions/0004-scratch-archive-never-overwrite.md)).
+* A run can be stopped and started again at any time: it continues with the missing tiles.
+* A tile that fails is logged and the run goes on; after three failures in a row a state is
+  skipped for this run. Start the same command again later to fetch the rest.
+* Console: progress and summary; full log in `logs/acquisition.log`. Exit code 0: done;
+  1: tiles failed or the run stopped (see the log); 2: wrong options or settings.
 
 ### 2. Preparation
 …
@@ -129,7 +158,7 @@ Summary of the model metrics:
 
 ## 🗺️ Roadmap
 1. **Architecture:** design of the system and of Module 1 (Acquisition). *In progress.*
-2. **Module 1 · Acquisition:** build and test. *Planned.*
+2. **Module 1 · Acquisition:** build and test. *Built and checked against the existing archive; under review.*
 3. **Modules 2–5:** plan and build, one after another. *Later.*
 
 ---

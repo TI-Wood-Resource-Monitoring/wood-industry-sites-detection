@@ -7,7 +7,7 @@
         <mxCell id="title" value="Code overview: Module 1 &amp;#183; Acquisition, file by file" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=36;" vertex="1" parent="1">
           <mxGeometry x="0" y="-10" width="1400" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="subtitle" value="Every program file of &lt;b&gt;src/woodsites/acquisition/&lt;/b&gt;, its role and its build state. State after step R9 (30 Nov 2026). Roles and colours as in code-architecture.drawio." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;" vertex="1" parent="1">
+        <mxCell id="subtitle" value="Every program file of &lt;b&gt;src/woodsites/acquisition/&lt;/b&gt;, its role and its build state. State: Module 1 built and checked (steps R1-R9, 1 Dec 2026). Roles and colours as in code-architecture.drawio." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;" vertex="1" parent="1">
           <mxGeometry x="0" y="50" width="1500" height="40" as="geometry" />
         </mxCell>
         <mxCell id="mod1" value="Module 1 &amp;#183; Acquisition &amp;#183; src/woodsites/acquisition/" style="rounded=1;arcSize=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6C8EBF;dashed=1;strokeWidth=2;verticalAlign=top;align=right;spacingRight=12;spacingTop=2;fontStyle=1;fontSize=14;fontColor=#6C8EBF;" vertex="1" parent="1">
