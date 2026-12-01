@@ -134,7 +134,7 @@ def stored_from_rows(rows: list[dict[str, str]], source: str = MANIFEST_NAME) ->
 def tile_file(tile: Tile) -> str:
     """Where a tile lives inside the archive, as written in the column `file`.
 
-    Output: e.g. "HE/f01_E0524800_N5612400.tif" (state folder, forward slash,
+    Output: e.g. "HE/f01_E0520000_N5600000.tif" (state folder, forward slash,
             as in the existing manifest).
     """
     return f"{state_code(tile.land)}/{tile.tile_id}.tif"

@@ -111,7 +111,7 @@ def test_rows_are_read_as_text(tmp_path):
 
 # --- saving a tile (small invented pictures, written into tmp_path) ------------------
 
-TILE = Tile(a=1312, b=14031, land="Hessen", site_ids=("S9001", "S9002"))   # 524800/5612400 m
+TILE = Tile(a=1300, b=14000, land="Hessen", site_ids=("S9001", "S9002"))   # 520000/5600000 m (invented)
 
 
 def geotiff_of(rgb, tile=TILE):
@@ -131,14 +131,14 @@ def pattern(size=16):
 def test_saved_file_reads_back_as_written(tmp_path):
     rgb = pattern()
     path = FileImageStore(tmp_path).save(geotiff_of(rgb))
-    assert path == tmp_path / "HE" / "f01_E0524800_N5612400.tif"
+    assert path == tmp_path / "HE" / "f01_E0520000_N5600000.tif"
     dataset = gdal.Open(str(path))
     assert (dataset.ReadAsArray() == rgb).all()
-    assert dataset.GetGeoTransform() == (524800.0, 0.2, 0.0, 5612800.0, 0.0, -0.2)
+    assert dataset.GetGeoTransform() == (520000.0, 0.2, 0.0, 5600400.0, 0.0, -0.2)
     assert dataset.GetSpatialRef().GetAuthorityCode(None) == "25832"
     assert dataset.GetMetadataItem("COMPRESSION", "IMAGE_STRUCTURE") == "DEFLATE"
     assert dataset.GetRasterBand(1).GetOverviewCount() == 3
-    assert dataset.GetMetadataItem("TILE_ID") == "f01_E0524800_N5612400"
+    assert dataset.GetMetadataItem("TILE_ID") == "f01_E0520000_N5600000"
     assert dataset.GetMetadataItem("SOURCE") == "https://wms.example.org/he layer=he_rgb"
     assert dataset.GetMetadataItem("BILDFLUG") is None
     dataset = None
@@ -151,12 +151,12 @@ def test_manifest_row_in_every_column(tmp_path):
     assert len(rows) == 1
     row = rows[0]
     assert row == {
-        "tile_id": "f01_E0524800_N5612400", "land": "Hessen", "site_ids": "S9001;S9002",
-        "minx": "524800", "miny": "5612400", "maxx": "525200", "maxy": "5612800",
+        "tile_id": "f01_E0520000_N5600000", "land": "Hessen", "site_ids": "S9001;S9002",
+        "minx": "520000", "miny": "5600000", "maxx": "520400", "maxy": "5600400",
         "epsg": "25832", "native_epsg": "25832", "px": "16", "gsd_m": "0.2",
         "wms_url": "https://wms.example.org/he", "layer": "he_rgb", "wms_version": "1.3.0",
         "format": "image/jpeg", "n_requests": "1", "fetched_utc": "2026-11-30T10:15:00Z",
-        "seconds": "12.5", "file": "HE/f01_E0524800_N5612400.tif",
+        "seconds": "12.5", "file": "HE/f01_E0520000_N5600000.tif",
         "bytes": str(path.stat().st_size), "sha256": file_image_store.file_sha256(path),
         "leer_anteil": "0.0", "info_layer": "", "bildflug": "", "bildflug_feld": "",
         "bildflug_raw": "", "note": "",
@@ -166,15 +166,15 @@ def test_manifest_row_in_every_column(tmp_path):
 def test_saved_tile_counts_as_stored(tmp_path):
     store = FileImageStore(tmp_path)
     store.save(geotiff_of(pattern()))
-    assert store.stored_tiles() == {"f01_E0524800_N5612400": "Hessen"}
+    assert store.stored_tiles() == {"f01_E0520000_N5600000": "Hessen"}
 
 
 def test_second_tile_is_appended_below_the_first(tmp_path):
     store = FileImageStore(tmp_path)
     store.save(geotiff_of(pattern()))
-    store.save(geotiff_of(pattern(), Tile(a=1313, b=14031, land="Hessen", site_ids=("S9001",))))
+    store.save(geotiff_of(pattern(), Tile(a=1301, b=14000, land="Hessen", site_ids=("S9001",))))
     rows = file_image_store.read_manifest(tmp_path / "manifest.csv")
-    assert [row["tile_id"] for row in rows] == ["f01_E0524800_N5612400", "f01_E0525200_N5612400"]
+    assert [row["tile_id"] for row in rows] == ["f01_E0520000_N5600000", "f01_E0520400_N5600000"]
 
 
 def test_existing_manifest_is_appended_to(tmp_path):
@@ -196,10 +196,10 @@ def test_a_stored_tile_is_never_overwritten(tmp_path):
 def test_file_without_row_is_set_aside_and_the_tile_written_anew(tmp_path, caplog):
     """A crash between rename and manifest row leaves a file without a row: kept as .orphan."""
     (tmp_path / "HE").mkdir()
-    orphan = tmp_path / "HE" / "f01_E0524800_N5612400.tif"
+    orphan = tmp_path / "HE" / "f01_E0520000_N5600000.tif"
     orphan.write_bytes(b"left by a crashed run")
     path = FileImageStore(tmp_path).save(geotiff_of(pattern()))
-    assert (tmp_path / "HE" / "f01_E0524800_N5612400.tif.orphan").read_bytes() == \
+    assert (tmp_path / "HE" / "f01_E0520000_N5600000.tif.orphan").read_bytes() == \
         b"left by a crashed run"
     assert gdal.Open(str(path)) is not None
     assert len(file_image_store.read_manifest(tmp_path / "manifest.csv")) == 1
@@ -208,16 +208,16 @@ def test_file_without_row_is_set_aside_and_the_tile_written_anew(tmp_path, caplo
 
 def test_second_orphan_is_not_overwritten(tmp_path):
     (tmp_path / "HE").mkdir()
-    (tmp_path / "HE" / "f01_E0524800_N5612400.tif").write_bytes(b"newer")
-    (tmp_path / "HE" / "f01_E0524800_N5612400.tif.orphan").write_bytes(b"older")
+    (tmp_path / "HE" / "f01_E0520000_N5600000.tif").write_bytes(b"newer")
+    (tmp_path / "HE" / "f01_E0520000_N5600000.tif.orphan").write_bytes(b"older")
     with pytest.raises(ArchiveError, match="check both files by hand"):
         FileImageStore(tmp_path).save(geotiff_of(pattern()))
-    assert (tmp_path / "HE" / "f01_E0524800_N5612400.tif.orphan").read_bytes() == b"older"
+    assert (tmp_path / "HE" / "f01_E0520000_N5600000.tif.orphan").read_bytes() == b"older"
 
 
 def test_leftover_part_file_is_replaced(tmp_path):
     (tmp_path / "HE").mkdir()
-    (tmp_path / "HE" / "f01_E0524800_N5612400.tif.part").write_bytes(b"half a tile")
+    (tmp_path / "HE" / "f01_E0520000_N5600000.tif.part").write_bytes(b"half a tile")
     path = FileImageStore(tmp_path).save(geotiff_of(pattern()))
     assert gdal.Open(str(path)) is not None
     assert list((tmp_path / "HE").glob("*.part")) == []
