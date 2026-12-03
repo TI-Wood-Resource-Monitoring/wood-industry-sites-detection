@@ -42,11 +42,11 @@ def create_coordinator(settings: Settings, real: bool) -> ImageAcquisitionCoordi
     One WmsClient per server of the server table; the ImageSourcePicker hands
     each tile to the client of its state, so the coordinator sees one source.
     """
-    clients = {
-        land: WmsClient(service, settings.user_agent, settings.wms_timeout_s,
-                        settings.wms_retries, pause_s=settings.wms_pause_s)
-        for land, service in settings.services.items()
-    }
+    # One client per state: state name -> client.
+    clients: dict[str, WmsClient] = {}
+    for land, service in settings.services.items():
+        clients[land] = WmsClient(service, settings.user_agent, settings.wms_timeout_s,
+                                  settings.wms_retries, pause_s=settings.wms_pause_s)
     return ImageAcquisitionCoordinator(
         polygon_source=PolygonFile(settings.polygons_gpkg),
         image_source=ImageSourcePicker(clients),

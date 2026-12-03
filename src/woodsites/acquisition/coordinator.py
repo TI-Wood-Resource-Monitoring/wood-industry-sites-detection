@@ -138,7 +138,8 @@ class ImageAcquisitionCoordinator:
     def run(self, dry_run: bool, limit: int | None = None, only: str | None = None) -> RunReport:
         """One run: plan, compare with the store and, unless dry_run, fetch what is missing.
 
-        Input:  dry_run - True: plan and compare only, fetch nothing.
+        Input:  dry_run - True: plan and compare only, fetch nothing. The log says
+                          how many tiles the same run would fetch.
                 limit   - at most this many tiles are fetched; None: no limit.
                 only    - fetch only the tiles of this state; None: all states.
         Output: the RunReport. The same facts are written to the log.
@@ -152,17 +153,19 @@ class ImageAcquisitionCoordinator:
         try:
             polygons = self.polygon_source.read_polygons()
             plan = plan_tiles(polygons)
-            stored = self.image_store.stored_tiles()
+            stored = self.image_store.stored_tiles() #tiles which are already stored
         except (PolygonSourceError, ImageStoreError) as error:
             logger.error("run stopped: %s", error)
             return RunReport.stopped_early(str(error))
         report = summarise_plan(polygons, plan, stored)
         log_summary(report)
+        tiles = tiles_for_this_run(plan, report.to_fetch, only)
         if dry_run:
-            logger.info("dry run: nothing fetched")
+            logger.info("dry run: nothing fetched; without --dry-run this command would fetch "
+                        "%d tiles%s", len(tiles) if limit is None else min(len(tiles), limit),
+                        f" of {only}" if only else "")
             return report
 
-        tiles = tiles_for_this_run(plan, report.to_fetch, only)
         logger.info("fetching %d tiles%s%s", len(tiles),
                     f" of {only}" if only else "", f", at most {limit}" if limit is not None else "")
         fetched: list[str] = []

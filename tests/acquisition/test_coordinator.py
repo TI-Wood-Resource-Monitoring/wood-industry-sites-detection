@@ -174,6 +174,21 @@ def test_mismatch_and_not_planned_are_reported():
     assert report.stored_not_planned == (grid.tile_id(99, 99),)
 
 
+@pytest.mark.parametrize("options, expected", [
+    ({}, "would fetch 18 tiles"),
+    ({"only": "Hessen"}, "would fetch 9 tiles of Hessen"),
+    ({"limit": 2}, "would fetch 2 tiles"),
+    ({"only": "Hessen", "limit": 100}, "would fetch 9 tiles of Hessen"),
+])
+def test_dry_run_says_what_the_same_command_would_fetch(caplog, options, expected):
+    caplog.set_level(logging.INFO)
+    coordinator_, images, store = make(polygons=POLYGONS_TWO_STATES)
+    report = coordinator_.run(dry_run=True, **options)
+    assert caplog.messages[-1].endswith(expected)
+    assert len(report.to_fetch) == 18                      # the report always covers all states
+    assert images.asked == [] and store.saved == []
+
+
 def test_dry_run_fetches_and_saves_nothing():
     coordinator_, images, store = make(stored={})
     report = coordinator_.run(dry_run=True)

@@ -121,8 +121,10 @@ python -m woodsites.acquisition --real               # fetch what is missing int
 * A run can be stopped and started again at any time: it continues with the missing tiles.
 * A tile that fails is logged and the run goes on; after three failures in a row a state is
   skipped for this run. Start the same command again later to fetch the rest.
+* `--dry-run` can be combined with all other options; it then says how many tiles the same
+  command would fetch.
 * Console: progress and summary; full log in `logs/acquisition.log`. Exit code 0: done;
-  1: tiles failed or the run stopped (see the log); 2: wrong options or settings.
+  1: tiles failed, or the run stopped or crashed (see the log); 2: wrong options or settings.
 
 ### 2. Preparation
 …

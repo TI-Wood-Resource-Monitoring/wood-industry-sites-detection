@@ -8,6 +8,7 @@ Start from the repository folder (OSGeo4W Shell):
     python -m woodsites.acquisition --real             fetch what is missing into the REAL archive
         --only Hessen      only the tiles of one state
         --limit 10         at most 10 tiles in this run
+                           (with --dry-run: how many tiles these options would fetch)
 
 Without --real nothing is ever written into the real archive. A run can be
 stopped and started again at any time: stored tiles are not fetched again.
@@ -15,8 +16,8 @@ stopped and started again at any time: stored tiles are not fetched again.
 The order of one run: read the settings, set up the log, let the factory build
 the parts, run the coordinator. main does nothing else.
 
-Exit codes: 0 done (nothing failed); 1 tiles failed or the run stopped (see the
-log); 2 wrong options or settings (see the console).
+Exit codes: 0 done (nothing failed); 1 tiles failed, or the run stopped or
+crashed (see the log); 2 wrong options or settings (see the console).
 """
 
 import argparse
@@ -89,16 +90,23 @@ def main(argv: list[str] | None = None) -> int:
     logger.info("archive:      %s", chosen_archive(settings, args.real))
     logger.info("map servers:  %d in the server table", len(settings.services))
 
-    coordinator = create_coordinator(settings, real=args.real)
-    if args.dry_run:
-        report = coordinator.run(dry_run=True)
-    else:
-        # Standby would drop the VPN and the archive drive halfway through.
-        keep_awake(True)
-        try:
-            report = coordinator.run(dry_run=False, limit=args.limit, only=args.only)
-        finally:
-            keep_awake(False)
+    try:
+        coordinator = create_coordinator(settings, real=args.real)
+        if args.dry_run:
+            report = coordinator.run(dry_run=True, limit=args.limit, only=args.only)
+        else:
+            # Standby would drop the VPN and the archive drive halfway through.
+            keep_awake(True)
+            try:
+                report = coordinator.run(dry_run=False, limit=args.limit, only=args.only)
+            finally:
+                keep_awake(False)
+    except Exception:
+        # Expected errors are handled by the coordinator; this is the safety net
+        # for all others. logger.exception also writes the traceback, so the
+        # reason is in the log file even if the console is closed.
+        logger.exception("run stopped by an unexpected error")
+        return 1
     if report.stopped or report.failed:
         return 1
     logger.info("done")

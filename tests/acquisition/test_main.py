@@ -94,10 +94,22 @@ def test_fetch_with_only_and_limit(stand_ins, caplog):
     assert "start: fetch on the scratch archive" in caplog.text
 
 
+def test_dry_run_passes_on_only_and_limit(stand_ins):
+    assert main_module.main(["--dry-run", "--only", "Hessen", "--limit", "2"]) == 0
+    assert stand_ins["coordinator"].runs == [{"dry_run": True, "limit": 2, "only": "Hessen"}]
+
+
+@pytest.mark.parametrize("options", [[], ["--dry-run"]])
+def test_an_unexpected_crash_is_logged_and_gives_code_1(stand_ins, caplog, options):
+    stand_ins["coordinator"] = StandInCoordinator(error=TypeError("a bug"))
+    assert main_module.main(options) == 1
+    assert "unexpected error" in caplog.text
+    assert "TypeError: a bug" in caplog.text               # the traceback is in the log
+
+
 def test_windows_may_sleep_again_after_an_error(stand_ins):
     stand_ins["coordinator"] = StandInCoordinator(error=TypeError("a bug"))
-    with pytest.raises(TypeError):
-        main_module.main([])
+    main_module.main([])
     assert stand_ins["awake"] == [True, False]
 
 
