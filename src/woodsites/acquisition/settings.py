@@ -5,8 +5,8 @@ Neither is part of the repository; the templates are the *.example.toml files.
 
 - configs/config.toml: the paths (polygon file, archive, scratch archive),
   the log file, how patiently map servers are asked ([wms]) and how long to
-  wait for a dropped archive drive ([archive]). On another computer the variable WOODSITES_CONFIG can name a
-  different file.
+  wait for a dropped archive drive ([archive]). On another computer the
+  variable WOODSITES_CONFIG can name a different file.
 - wms_services.toml, in the same folder as config.toml: one entry per map
   server (WMS) and the name the program gives itself towards the servers.
 
@@ -112,7 +112,8 @@ def read_toml(path: Path, hint: str) -> dict[str, Any]:
             hint - one sentence that says what to do if the file is missing.
     Output: the content, section by section.
 
-    Raises SettingsError if the file does not exist or is not valid TOML.
+    Raises SettingsError if the file does not exist, is not valid TOML or is
+    not saved as UTF-8.
     """
     if not path.is_file():
         raise SettingsError(f"settings file not found: {path}\n{hint}")
@@ -122,6 +123,10 @@ def read_toml(path: Path, hint: str) -> dict[str, Any]:
             return tomllib.load(file)
         except tomllib.TOMLDecodeError as error:
             raise SettingsError(f"{path} is not valid TOML: {error}") from error
+        except UnicodeDecodeError as error:
+            # Happens with umlauts (Thüringen) if an editor used the old Windows encoding.
+            raise SettingsError(f"{path} is not saved as UTF-8. Open it in the editor and save "
+                                f"it again with the encoding UTF-8.") from error
 
 
 def is_number(value: Any) -> TypeGuard[int | float]:
@@ -295,11 +300,12 @@ def settings_from_tables(config: dict[str, Any], servers: dict[str, Any],
 
     # From here on every value has been checked.
     paths = config["paths"]
-    services = {
-        land: WmsService(land=land, url=entry["url"], layer=entry["layer"],
-                         wms_version=entry["wms_version"], info_layer=entry["info_layer"])
-        for land, entry in servers["services"].items()
-    }
+    # One WmsService per server entry: state name -> service.
+    services: dict[str, WmsService] = {}
+    for land, entry in servers["services"].items():
+        services[land] = WmsService(land=land, url=entry["url"], layer=entry["layer"],
+                                    wms_version=entry["wms_version"],
+                                    info_layer=entry["info_layer"])
     return Settings(
         polygons_gpkg=Path(paths["polygons_gpkg"]),
         archive=Path(paths["archive"]),

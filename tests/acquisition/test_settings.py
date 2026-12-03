@@ -371,6 +371,16 @@ def test_writing_mistake_stops(tmp_path):
     assert "not valid TOML" in str(caught.value)
 
 
+def test_file_not_saved_as_utf8_stops(tmp_path):
+    """A file in the old Windows encoding (umlauts!) stops with a message that says what to do."""
+    path = tmp_path / "wms_services.toml"
+    path.write_bytes('[services."Thüringen"]'.encode("cp1252"))
+    with pytest.raises(SettingsError) as caught:
+        settings.read_toml(path, hint="")
+    assert "wms_services.toml" in str(caught.value)
+    assert "UTF-8" in str(caught.value)
+
+
 def test_example_files_pass_the_checks():
     """The two templates in configs/ are correct, so a copy of them works at once.
 

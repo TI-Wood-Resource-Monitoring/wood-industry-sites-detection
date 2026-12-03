@@ -108,7 +108,7 @@ class RawImage:
     fetched_utc  - when the answer came, e.g. "2026-11-30T10:15:00Z"
     seconds      - how long the requests took
 
-    The flight date (date, field it was read from, raw answer) is added in R8.
+    The flight date is not recorded (docs/decisions/0005).
     """
 
     tile: Tile
