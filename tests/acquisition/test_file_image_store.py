@@ -272,20 +272,105 @@ def test_save_gives_up_when_the_drive_stays_away(tmp_path):
 
 
 def test_stored_tiles_does_not_wait(tmp_path):
-    """A dry run stops at once with the clear message (agreed in R4)."""
+    """A dry run stops at once with the clear message."""
     wait = DriveComesBack(tmp_path / "archive", after=1)
     with pytest.raises(ArchiveError, match="archive folder not found"):
         FileImageStore(tmp_path / "archive", wait_for_drive_s=1800, wait=wait).stored_tiles()
     assert wait.waits == []
 
 
-def test_writing_fails_while_the_folder_is_there(tmp_path, monkeypatch):
-    """An error that is not a dropped drive is reported at once, not waited for."""
+def test_saving_fails_twice_while_the_folder_is_there(tmp_path, monkeypatch):
+    """An error that stays is reported after the second try, not waited for any longer."""
     def broken_write(path, geotiff):
         raise OSError("disk full")
     monkeypatch.setattr(file_image_store, "write_tiff", broken_write)
-    with pytest.raises(ArchiveError, match="writing failed: disk full"):
-        FileImageStore(tmp_path, wait_for_drive_s=1800).save(geotiff_of(pattern()))
+    waits = []
+    with pytest.raises(ArchiveError, match="saving failed twice: disk full"):
+        FileImageStore(tmp_path, wait_for_drive_s=1800, wait=waits.append).save(geotiff_of(pattern()))
+    assert waits == [10]
+
+
+def test_drive_drops_for_a_moment_and_is_back_at_once(tmp_path, monkeypatch, caplog):
+    """The folder is there again when the program looks: the tile is still written anew."""
+    real_write = file_image_store.write_tiff
+    calls = []
+
+    def write_once_broken(path, geotiff):
+        calls.append(path)
+        if len(calls) == 1:
+            raise OSError("network name no longer available")
+        real_write(path, geotiff)
+
+    monkeypatch.setattr(file_image_store, "write_tiff", write_once_broken)
+    path = FileImageStore(tmp_path, wait=lambda seconds: None).save(geotiff_of(pattern()))
+    assert len(calls) == 2
+    assert path.is_file()
+    assert len(file_image_store.read_manifest(tmp_path / "manifest.csv")) == 1
+    assert "trying once more" in caplog.text
+
+
+# --- trouble with the manifest ------------------------------------------------------------
+
+TILE_PATH = Path("HE") / "f01_E0520000_N5600000.tif"
+
+
+def test_locked_manifest_stops_with_a_clear_message(tmp_path, monkeypatch):
+    """Excel locks the file: the tile is written once and no .orphan is made."""
+    write_manifest(tmp_path, ROWS)
+
+    def locked(manifest, row):
+        raise PermissionError("Permission denied")
+    monkeypatch.setattr(file_image_store, "append_row", locked)
+    with pytest.raises(ArchiveError, match="open in another program"):
+        FileImageStore(tmp_path, wait=lambda seconds: None).save(geotiff_of(pattern()))
+    assert (tmp_path / TILE_PATH).is_file()
+    assert list((tmp_path / "HE").glob("*.orphan")) == []
+
+
+def test_unreadable_manifest_stops_with_a_clear_message(tmp_path, monkeypatch):
+    write_manifest(tmp_path, ROWS)
+
+    def locked(path):
+        raise PermissionError("Permission denied")
+    monkeypatch.setattr(file_image_store, "read_manifest", locked)
+    assert "open in another program" in stop_message(tmp_path)
+
+
+def test_row_that_arrived_although_an_error_came_back_is_not_added_twice(tmp_path, monkeypatch):
+    real_append = file_image_store.append_row
+    calls = []
+
+    def append_and_fail(manifest, row):
+        calls.append(row)
+        real_append(manifest, row)
+        raise OSError("network name no longer available")
+    monkeypatch.setattr(file_image_store, "append_row", append_and_fail)
+    path = FileImageStore(tmp_path, wait=lambda seconds: None).save(geotiff_of(pattern()))
+    assert len(calls) == 1
+    assert path.is_file()
+    assert len(file_image_store.read_manifest(tmp_path / "manifest.csv")) == 1
+
+
+@pytest.mark.parametrize("cut", [2, 3, 40])       # only the line end; also a comma; half the row
+def test_half_a_row_at_the_end_is_refused(tmp_path, cut):
+    """Left by an interrupted write. The next row would be glued onto it."""
+    store = FileImageStore(tmp_path)
+    store.save(geotiff_of(pattern()))
+    manifest = tmp_path / "manifest.csv"
+    half = manifest.read_bytes()[:-cut]
+    manifest.write_bytes(half)
+    message = stop_message(tmp_path)
+    assert "row 2" in message and "f01_E0520000_N5600000" in message
+    with pytest.raises(ArchiveError, match="not complete"):
+        store.save(geotiff_of(pattern(), Tile(a=1301, b=14000, land="Hessen", site_ids=("S9001",))))
+    assert manifest.read_bytes() == half                   # nothing was added
+
+
+def test_manifest_saved_in_the_old_windows_encoding(tmp_path):
+    write_manifest(tmp_path, ROWS)
+    manifest = tmp_path / "manifest.csv"
+    manifest.write_bytes(manifest.read_text(encoding="utf-8").encode("cp1252"))
+    assert "UTF-8" in stop_message(tmp_path)
 
 
 def test_drive_drops_while_writing_then_comes_back(tmp_path, monkeypatch):

@@ -67,6 +67,8 @@ licences; attribution is required. `LICENCE_NOTE` repeats this per tile.
 - **Append only.** Rows are never changed or removed; a stored tile is never overwritten.
   Rows are in the order the tiles were fetched.
 - Every `tile_id` occurs once.
+- Every row is complete and ends with a line end. Half a row at the end is the trace of an
+  interrupted write; Module 1 refuses such a file until a person has removed the row.
 
 | # | Column | Content | Format / example |
 |---|---|---|---|

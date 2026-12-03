@@ -26,6 +26,7 @@ the mapper from the program's GeoTIFF to the manifest's columns.
 
 import csv
 import hashlib
+import io
 import logging
 import re
 import time
@@ -48,7 +49,7 @@ MANIFEST_NAME = "manifest.csv"
 # The columns of manifest.csv, in this order. They are those of the existing
 # archive of 630 tiles; a manifest with other columns must not be appended to,
 # because the rows would no longer fit the header. Meaning of each column:
-# planning/reference/manifest.md (docs/contracts/ later).
+# docs/contracts/manifest.md.
 MANIFEST_COLUMNS = (
     "tile_id", "land", "site_ids", "minx", "miny", "maxx", "maxy", "epsg",
     "native_epsg", "px", "gsd_m", "wms_url", "layer", "wms_version", "format",
@@ -74,6 +75,9 @@ MOSTLY_EMPTY_NOTE = "mostly empty - check"
 # While waiting for a dropped network drive, look again this often (seconds).
 CHECK_EVERY_S = 30
 
+# After a failed try to save a tile, wait this long before the second one (seconds).
+SECOND_TRY_AFTER_S = 10
+
 
 class ArchiveError(ImageStoreError):
     """The archive or its manifest cannot be used. The message says what to do."""
@@ -85,11 +89,19 @@ def read_manifest(path: Path) -> list[dict[str, str]]:
     Input:  path - the file manifest.csv.
     Output: one dictionary per row, column name -> value as text.
 
-    Raises ArchiveError if the header is not exactly MANIFEST_COLUMNS.
+    Raises ArchiveError if the header is not exactly MANIFEST_COLUMNS, if a row
+    is not complete (an interrupted write leaves half a row), or if the file is
+    not saved as UTF-8.
     """
-    # newline="" is what the csv module asks for: it handles line ends itself.
+    # Read the whole file at once, so that all checks look at the same content.
     # utf-8-sig also accepts the invisible mark Excel puts at the start of a file.
-    with open(path, newline="", encoding="utf-8-sig") as file:
+    try:
+        text = path.read_bytes().decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ArchiveError(f"{path} is not saved as UTF-8. Was it saved in another program? "
+                           f"Restore it from the backup.") from None
+    # newline="" is what the csv module asks for: it handles line ends itself.
+    with io.StringIO(text, newline="") as file:
         reader = csv.DictReader(file)
         header = tuple(reader.fieldnames or ())
         if header != MANIFEST_COLUMNS:
@@ -97,7 +109,18 @@ def read_manifest(path: Path) -> list[dict[str, str]]:
                 f"{path}: the columns are not those of the archive.\n"
                 f"  expected: {', '.join(MANIFEST_COLUMNS)}\n"
                 f"  found:    {', '.join(header)}")
-        return list(reader)
+        rows = list(reader)
+    # Row 1 of the file is the header, so the first data row is row 2.
+    for row_number, row in enumerate(rows, start=2):
+        # DictReader fills missing values with None. The last row must also have
+        # its line end; otherwise the next row would be glued onto it.
+        cut_off = row_number == len(rows) + 1 and not text.endswith("\n")
+        if None in row.values() or cut_off:
+            raise ArchiveError(
+                f"{path}: row {row_number} ({row['tile_id']}) is not complete; a write was "
+                f"probably interrupted.\nMake a copy of the file, delete this row in a text "
+                f"editor (not Excel) and start again: the tile is then fetched again.")
+    return rows
 
 
 def stored_from_rows(rows: list[dict[str, str]], source: str = MANIFEST_NAME) -> dict[str, str]:
@@ -284,33 +307,42 @@ class FileImageStore:
         """
         target = orphan.with_name(orphan.name + ".orphan")
         if target.exists():
+            # Never overwrite a file that nobody has looked at yet.
             raise ArchiveError(f"{orphan} has no manifest row and {target.name} exists "
                                f"already: check both files by hand.")
         orphan.rename(target)
         logger.warning("%s had no manifest row (a run stopped halfway); kept as %s, "
                        "the tile is fetched again", orphan, target.name)
 
-    def write_tile(self, geotiff: GeoTIFF, file: str) -> Path:
-        """Write the file under its .part name, rename it, add the manifest row."""
+    def write_tile(self, geotiff: GeoTIFF, file: str) -> dict[str, str]:
+        """Write the file under its .part name and rename it when it is complete.
+
+        Output: the manifest row of the tile (not added to the manifest yet).
+        """
         final = self.archive / file
         final.parent.mkdir(exist_ok=True)
         part = final.with_name(final.name + ".part")
         # A .part file is what a crashed run leaves behind; it is never a usable tile.
         part.unlink(missing_ok=True)
         write_tiff(part, geotiff)
-        checksum = file_sha256(part)
+        row = manifest_row(geotiff, file, part.stat().st_size, file_sha256(part))
         part.rename(final)
         logger.debug("written %s", final)
-        append_row(self.archive / MANIFEST_NAME,
-                   manifest_row(geotiff, file, final.stat().st_size, checksum))
-        logger.debug("manifest row added for %s", geotiff.raw.tile.tile_id)
-        return final
+        return row
+
+    def read_stored(self) -> dict[str, str]:
+        """The tiles that have a row in the manifest: tile id -> state."""
+        manifest = self.archive / MANIFEST_NAME
+        # A folder without a manifest is a new, empty archive.
+        if not manifest.is_file():
+            return {}
+        return stored_from_rows(read_manifest(manifest), str(manifest))
 
     def stored_tiles(self) -> dict[str, str]:
         """All tiles in the archive (see ImageStore for the output).
 
-        Raises ArchiveError if the archive folder cannot be found. That is
-        never taken as "nothing stored": a network drive that has dropped out
+        Raises ArchiveError if the manifest cannot be read or the archive folder
+        cannot be found. The latter is never taken as "nothing stored": a network drive that has dropped out
         would otherwise make every tile look missing, and they would all be
         fetched again.
         """
@@ -319,11 +351,19 @@ class FileImageStore:
                 f"archive folder not found: {self.archive}\n"
                 f"Is the network drive connected (VPN)? Otherwise check archive / "
                 f"archive_scratch in the section [paths] of the settings file.")
-        manifest = self.archive / MANIFEST_NAME
-        # A folder without a manifest is a new, empty archive.
-        if not manifest.is_file():
-            return {}
-        return stored_from_rows(read_manifest(manifest), str(manifest))
+        try:
+            return self.read_stored()
+        except OSError as error:
+            raise ArchiveError(self.trouble_message("the manifest cannot be read", error)) from error
+
+    def trouble_message(self, what: str, error: Exception) -> str:
+        """A message for a person: what failed, why, and what to look at."""
+        message = f"{what}: {error}"
+        # Windows refuses access to a file that another program holds open.
+        if isinstance(error, PermissionError):
+            message += (f"\nIs {self.archive / MANIFEST_NAME} open in another program (Excel)? "
+                        f"Close it and start the same command again.")
+        return message
 
     def save(self, geotiff: GeoTIFF) -> Path:
         """Store one tile: file and manifest row (see ImageStore).
@@ -331,25 +371,33 @@ class FileImageStore:
         Output: the path of the stored file.
 
         Raises ArchiveError if the tile is stored already (a tile is never
-        overwritten), or if the archive folder is gone and does not come back
-        within wait_for_drive_s. A file without a manifest row is set aside as
-        .orphan and the tile is written anew.
+        overwritten), if the archive folder is gone and does not come back
+        within wait_for_drive_s, or if saving fails twice. A file without a
+        manifest row is set aside as .orphan and the tile is written anew.
         """
-        tile = geotiff.raw.tile
-        self.wait_for_archive()
-        # Also checks that the manifest is readable.
-        if tile.tile_id in self.stored_tiles():
-            raise ArchiveError(f"{tile.tile_id} is stored already; a tile is never overwritten")
-        file = tile_file(tile)
-        # Two tries: if the drive drops out while writing, wait for it and write again.
+        tile_id = geotiff.raw.tile.tile_id
+        file = tile_file(geotiff.raw.tile)
+        final = self.archive / file
+        row: dict[str, str] | None = None          # filled as soon as the file is written
+        # Two tries: the network drive may drop out at any moment, also for a second only.
         for attempt in (1, 2):
-            final = self.archive / file
-            if final.exists():
-                self.set_aside(final)
+            self.wait_for_archive()
             try:
-                return self.write_tile(geotiff, file)
+                if tile_id in self.read_stored():
+                    if row is not None:
+                        return final               # the row of the first try did arrive
+                    raise ArchiveError(f"{tile_id} is stored already; a tile is never overwritten")
+                if row is None:
+                    if final.exists():
+                        self.set_aside(final)
+                    row = self.write_tile(geotiff, file)
+                append_row(self.archive / MANIFEST_NAME, row)
+                logger.debug("manifest row added for %s", tile_id)
+                return final
             except (OSError, RuntimeError) as error:      # GDAL reports write errors as RuntimeError
-                if attempt == 2 or self.archive.is_dir():
-                    raise ArchiveError(f"{tile.tile_id}: writing failed: {error}") from None
-                self.wait_for_archive()
+                if attempt == 2:
+                    raise ArchiveError(self.trouble_message(f"{tile_id}: saving failed twice",
+                                                            error)) from error
+                logger.warning("%s: saving failed (%s); trying once more", tile_id, error)
+                self.wait(SECOND_TRY_AFTER_S)
         raise AssertionError("not reached")
