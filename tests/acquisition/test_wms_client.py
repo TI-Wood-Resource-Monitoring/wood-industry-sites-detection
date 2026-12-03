@@ -308,6 +308,23 @@ def test_error_text_with_http_200_is_an_error():
         client(server).fetch(TILE)
 
 
+@pytest.mark.parametrize("value", [0, 255])
+def test_completely_empty_picture_is_an_error(tmp_path, value):
+    """Pure black or white: the server has no imagery there or is out of order."""
+    server = StandInServer((picture(tmp_path, value=value), "image/jpeg"))
+    with pytest.raises(WmsError, match="completely empty"):
+        client(server).fetch(TILE)
+
+
+def test_partly_empty_picture_is_accepted(tmp_path, monkeypatch):
+    """A tile at a state border may be mostly empty; only a completely empty one is refused."""
+    pixels = np.full((3, 2000, 2000), 255, dtype=np.uint8)
+    pixels[:, :20, :] = 120                                # 1 % of the rows has imagery
+    monkeypatch.setattr(wms_client, "decode_image", lambda data, size_px: pixels)
+    server = StandInServer((picture(tmp_path, size=16), "image/jpeg"))
+    assert client(server).fetch(TILE).rgb.shape == (3, 2000, 2000)
+
+
 def test_failures_name_the_state_and_tile(tmp_path):
     server = StandInServer((picture(tmp_path, size=1000), "image/jpeg"))
     with pytest.raises(WmsError, match="Hessen, f01_E0400000_N5600000: the server sent 1000 x 1000"):

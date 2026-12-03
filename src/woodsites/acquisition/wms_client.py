@@ -11,7 +11,8 @@ comes back is checked here, at the door, before the rest of the program sees it:
 
   - a busy server or a lost connection is asked again, with growing waits;
   - an error text is an error even if the server says "OK" (HTTP 200);
-  - the answer must be an undamaged picture of exactly 2000 x 2000 pixels.
+  - the answer must be an undamaged picture of exactly 2000 x 2000 pixels;
+  - a completely empty (white or black) picture counts as a failure.
 
 What differs between the servers (address, layer, WMS version) is not code but
 a row of the server table (configs/wms_services.toml, read by settings.py).
@@ -39,6 +40,7 @@ from osgeo import gdal
 from woodsites.acquisition import grid
 from woodsites.acquisition.coordinator import ImageSource
 from woodsites.acquisition.domain import ImageSourceError, RawImage, Tile
+from woodsites.acquisition.georeference import empty_share
 from woodsites.acquisition.settings import WmsService
 
 # Make GDAL stop with an error where a problem happens (see polygon_file.py).
@@ -304,6 +306,11 @@ class WmsClient:
             if message is not None:
                 raise WmsError(f"the server answered with an error: {message}")
             rgb = decode_image(data, grid.TILE_SIDE_PX)
+            # A server that is out of order may send blank pictures without any error.
+            # Stored, such a tile would never be fetched again.
+            if empty_share(rgb) == 1.0:
+                raise WmsError("the picture is completely empty (white or black): the server "
+                               "has no imagery here or is out of order")
         except WmsError as error:
             raise WmsError(f"{where}: {error}") from None
         # Nobody after this point may change the pixels.

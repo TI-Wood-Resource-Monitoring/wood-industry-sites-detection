@@ -50,7 +50,8 @@ them.
 
 **Empty pixels:** where a server has no imagery it delivers pure white or pure black. A pixel
 counts as empty if all three bands are 0 or all three are 255. The share is recorded in the
-manifest (`leer_anteil`).
+manifest (`leer_anteil`). A completely empty picture (share 1) counts as a failed fetch and is
+not stored; only tiles of the first archive build may have `leer_anteil` 1.
 
 **Licence:** the imagery is official DOP20 of the federal states under their open-data
 licences; attribution is required. `LICENCE_NOTE` repeats this per tile.
