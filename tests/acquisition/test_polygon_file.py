@@ -214,6 +214,18 @@ class TestReadPolygons(unittest.TestCase):
                           ["new_id", "site_id", "land"], TWO_ROWS)
         self.assertIn("has no field triage", self.stop_message(self.path("short.gpkg")))
 
+    def test_damaged_file_stops(self):
+        """A file that is no GeoPackage, or only half of one, stops with a message."""
+        make_polygon_file(self.path("good.gpkg"), "dop20_polygons", 25832, ALL_FIELDS, GOOD_ROWS)
+        whole = self.path("good.gpkg").read_bytes()
+        for name, content in [("junk.gpkg", b"no GeoPackage"), ("half.gpkg", whole[:len(whole) // 2])]:
+            with self.subTest(name):
+                self.path(name).write_bytes(content)
+                with self.assertRaises(polygon_file.PolygonFileError) as caught:
+                    polygon_file.PolygonFile(self.path(name)).read_polygons()
+                self.assertIn(name, str(caught.exception))
+                self.assertIn("cannot be read", str(caught.exception))
+
 
 if __name__ == "__main__":
     unittest.main()

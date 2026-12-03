@@ -209,7 +209,15 @@ class PolygonFile:
         self.gpkg_path = gpkg_path
 
     def read_polygons(self) -> list[Polygon]:
-        """Deliver all polygons that count (see PolygonSource for the output)."""
+        """Deliver all polygons that count (see PolygonSource for the output).
+
+        Raises PolygonFileError for every problem, also if GDAL cannot read the file.
+        """
         # Inside a class, a plain name like read_polygons means the function
         # at the top level of this file, not this method of the same name.
-        return read_polygons(self.gpkg_path)
+        try:
+            return read_polygons(self.gpkg_path)
+        except RuntimeError as error:          # the kind of error GDAL raises
+            raise PolygonFileError(
+                f"{self.gpkg_path}: the polygon file cannot be read; is it damaged or only "
+                f"partly copied?\nGDAL says: {error}") from error
