@@ -16,10 +16,10 @@ The coordinator handles the families:
 | `ImageSourceError` (one tile) | logged, counted as failed, next tile; after a set number of failures in a row the state is skipped for this run |
 | `ImageStoreError` | logged, the run stops; tiles saved so far are kept |
 | `PolygonSourceError` | logged, the run stops before anything is fetched |
-| any other exception | not caught: a programming error must not be counted as a failed tile |
+| any other exception | not caught by the coordinator: a programming error must not be counted as a failed tile. `main` writes it to the log with its traceback and ends with exit code 1 (since 2026-12-03) |
 
-`main` only turns the `RunReport` into the exit code. The one exception: a wrong settings
-file is reported by `main` on the console, because the log file is named in the settings.
+Otherwise `main` only turns the `RunReport` into the exit code. A wrong settings file is
+reported by `main` on the console, because the log file is named in the settings.
 
 **Consequences.** A new source or store needs no change in the coordinator, only an error
 of the right family.

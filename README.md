@@ -89,9 +89,10 @@ All modules live in one package `woodsites`; see [docs/decisions/0001](docs/deci
 3. **Create the two settings files** from their templates and fill in your paths and map
    servers (both files are git-ignored):
    ```bash
-   copy configs\config.example.toml configs\config.toml                 # Windows
+   copy configs\config.example.toml configs\config.toml
    copy configs\wms_services.example.toml configs\wms_services.toml
    ```
+   (On Linux / macOS: `cp` and forward slashes.)
    Another settings file can be named in the environment variable `WOODSITES_CONFIG`; the
    server table must lie next to it.
 
@@ -110,17 +111,26 @@ Plans tiles from the site polygons, compares the plan with the image archive, fe
 missing tile from the WMS of its federal state, saves it as a GeoTIFF and records it in the
 archive's `manifest.csv` ([format](docs/contracts/manifest.md)). Run from the repository folder:
 ```bash
-python -m woodsites.acquisition --dry-run            # plan and compare only (scratch archive)
-python -m woodsites.acquisition --dry-run --real     # plan and compare with the real archive (read-only)
-python -m woodsites.acquisition                      # fetch what is missing into the scratch archive
-python -m woodsites.acquisition --only Hessen --limit 10   # one state, at most 10 tiles
-python -m woodsites.acquisition --real               # fetch what is missing into the REAL archive
+python -m woodsites.acquisition --dry-run
 ```
+
+| Options after `python -m woodsites.acquisition` | What happens |
+|---|---|
+| `--dry-run` | plan and compare with the scratch archive; nothing is fetched |
+| `--dry-run --real` | plan and compare with the real archive (read-only) |
+| *(none)* | fetch what is missing into the scratch archive |
+| `--real` | fetch what is missing into the **real** archive |
+| `--only Hessen` | only the tiles of one state |
+| `--limit 10` | at most 10 tiles in this run |
+
 * Without `--real` nothing is written into the real archive; a stored tile is never
   overwritten ([decision 0004](docs/decisions/0004-scratch-archive-never-overwrite.md)).
 * A run can be stopped and started again at any time: it continues with the missing tiles.
 * A tile that fails is logged and the run goes on; after three failures in a row a state is
-  skipped for this run. Start the same command again later to fetch the rest.
+  skipped for this run. Start the same command again later to fetch the rest. A damaged or
+  completely empty (white or black) picture also counts as a failure and is not stored.
+* Keep `manifest.csv` closed in other programs (Excel locks it) and never move it: a folder
+  without it counts as a new, empty archive.
 * `--dry-run` can be combined with all other options; it then says how many tiles the same
   command would fetch.
 * Console: progress and summary; full log in `logs/acquisition.log`. Exit code 0: done;
