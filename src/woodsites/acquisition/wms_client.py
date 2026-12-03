@@ -11,7 +11,7 @@ comes back is checked here, at the door, before the rest of the program sees it:
 
   - a busy server or a lost connection is asked again, with growing waits;
   - an error text is an error even if the server says "OK" (HTTP 200);
-  - the answer must be a picture of exactly 2000 x 2000 pixels.
+  - the answer must be an undamaged picture of exactly 2000 x 2000 pixels.
 
 What differs between the servers (address, layer, WMS version) is not code but
 a row of the server table (configs/wms_services.toml, read by settings.py).
@@ -21,6 +21,7 @@ so the tests hand in a stand-in and never need a server.
 """
 
 import html
+import http.client
 import logging
 import re
 import ssl
@@ -103,11 +104,11 @@ def getmap_parameters(service: WmsService, bounds: tuple[float, float, float, fl
 def request_url(address: str, parameters: dict[str, str]) -> str:
     """The full request address: the server address, "?", the parameters.
 
+    The server address itself contains no "?" (checked in settings.py).
     Commas, colons and slashes are left as they are (BBOX=1,2,3,4 and
     CRS=EPSG:25832), as the old script sent them; some servers need that.
     """
-    joiner = "&" if "?" in address else "?"
-    return address + joiner + urllib.parse.urlencode(parameters, safe=",:/")
+    return address + "?" + urllib.parse.urlencode(parameters, safe=",:/")
 
 
 def send_request(url: str, user_agent: str, timeout_s: float) -> tuple[bytes, str]:
@@ -129,7 +130,10 @@ def send_request(url: str, user_agent: str, timeout_s: float) -> tuple[bytes, st
     except urllib.error.HTTPError as error:
         if error.code in RETRY_HTTP_CODES:
             raise TemporaryWmsError(f"HTTP {error.code} ({error.reason})") from None
-        text = error.read()[:MAX_ERROR_CHARS].decode("utf-8", "replace")
+        try:
+            text = error.read()[:MAX_ERROR_CHARS].decode("utf-8", "replace")
+        except (OSError, http.client.HTTPException):
+            text = "(the error text could not be read)"
         raise WmsError(f"HTTP {error.code} ({error.reason}): {text}") from None
     except urllib.error.URLError as error:
         if isinstance(error.reason, ssl.SSLCertVerificationError):
@@ -137,6 +141,9 @@ def send_request(url: str, user_agent: str, timeout_s: float) -> tuple[bytes, st
         raise TemporaryWmsError(f"no connection: {error.reason}") from None
     except (TimeoutError, ConnectionError, OSError) as error:
         raise TemporaryWmsError(f"no answer: {error}") from None
+    # The connection was cut in the middle of the answer, or the answer is garbled.
+    except http.client.HTTPException as error:
+        raise TemporaryWmsError(f"no complete answer: {error!r}") from None
 
 
 def with_retries(send: Callable[[str], tuple[bytes, str]], url: str, retries: int,
@@ -202,8 +209,8 @@ def decode_image(data: bytes, size_px: int) -> np.ndarray:
             size_px - the width = height that was asked for.
     Output: array of 3 x size_px x size_px whole numbers 0-255 (red, green, blue).
 
-    Raises WmsError if the answer is not a picture, has another size or is not
-    8 bits per colour. A palette picture is turned into RGB, a grey picture is
+    Raises WmsError if the answer is not a picture, is damaged, has another size
+    or is not 8 bits per colour. A palette picture is turned into RGB, a grey picture is
     copied into three colours, a transparency band is dropped.
     """
     # GDAL reads files. /vsimem/ is a file system in memory, so nothing is
@@ -221,9 +228,15 @@ def decode_image(data: bytes, size_px: int) -> np.ndarray:
         if (width, height) != (size_px, size_px):
             raise WmsError(f"the server sent {width} x {height} pixels, "
                            f"{size_px} x {size_px} were asked for")
-        if dataset.RasterCount == 1 and dataset.GetRasterBand(1).GetColorTable() is not None:
-            dataset = gdal.Translate(expanded, dataset, rgbExpand="rgb")
-        pixels = dataset.ReadAsArray()
+        try:
+            # Without this option GDAL only warns about a damaged JPEG and hands over
+            # a partly wrong picture, which would be stored and never fetched again.
+            with gdal.config_option("GDAL_ERROR_ON_LIBJPEG_WARNING", "TRUE"):
+                if dataset.RasterCount == 1 and dataset.GetRasterBand(1).GetColorTable() is not None:
+                    dataset = gdal.Translate(expanded, dataset, rgbExpand="rgb")
+                pixels = dataset.ReadAsArray()
+        except RuntimeError as error:
+            raise WmsError(f"the picture is damaged ({len(data)} bytes): {error}") from None
         if pixels.dtype != np.uint8:
             raise WmsError(f"the picture has {pixels.dtype} values, 8 bits per colour expected")
         if pixels.ndim == 2:                       # one grey band
@@ -276,11 +289,14 @@ class WmsClient:
         url = request_url(self.service.url,
                           getmap_parameters(self.service, tile.bounds, grid.TILE_SIDE_PX))
         logger.debug("GetMap %s: %s", where, url)
+
+        def send_once(address: str) -> tuple[bytes, str]:
+            """One try; with_retries calls it again after a temporary failure."""
+            return self.send(address, self.user_agent, self.timeout_s)
+
         started = time.monotonic()
         try:
-            data, content_type = with_retries(
-                lambda address: self.send(address, self.user_agent, self.timeout_s),
-                url, self.retries, self.wait)
+            data, content_type = with_retries(send_once, url, self.retries, self.wait)
             seconds = time.monotonic() - started
             if self.pause_s > 0:
                 self.wait(self.pause_s)

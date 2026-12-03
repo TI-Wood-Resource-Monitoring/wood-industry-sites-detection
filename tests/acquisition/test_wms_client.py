@@ -8,7 +8,9 @@
 # (wait) are replaced by stand-ins; the pictures and error texts are invented
 # here. The pictures are written with GDAL into a temporary folder (tmp_path).
 
+import http.client
 import logging
+import urllib.error
 
 import numpy as np
 import pytest
@@ -103,11 +105,6 @@ def test_request_url_keeps_commas_and_colons():
     assert url == "https://wms.example.org/dop?BBOX=1,2,3,4&CRS=EPSG:25832&STYLES="
 
 
-def test_request_url_after_an_address_with_a_question_mark():
-    assert wms_client.request_url("https://x.example.org/w?map=a", {"A": "1"}) == \
-        "https://x.example.org/w?map=a&A=1"
-
-
 # --- error texts ---------------------------------------------------------------------
 
 WMS_130_ERROR = b"""<?xml version="1.0" encoding="UTF-8"?>
@@ -150,7 +147,67 @@ def test_long_error_text_is_shortened():
     assert len(wms_client.error_text(long_text, "text/html")) == 400
 
 
+# --- sending (urlopen is replaced, no server is asked) -----------------------------------
+
+class CutAnswer:
+    """An answer whose connection is cut while it is read."""
+
+    headers = {"Content-Type": "image/jpeg"}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *details):
+        return None
+
+    def read(self):
+        raise http.client.IncompleteRead(b"only the beginning", 3_000_000)
+
+    def close(self):
+        """Nothing to close."""
+
+
+def test_connection_cut_in_the_middle_is_temporary(monkeypatch):
+    monkeypatch.setattr(wms_client.urllib.request, "urlopen", lambda request, timeout: CutAnswer())
+    with pytest.raises(TemporaryWmsError, match="no complete answer"):
+        wms_client.send_request("https://wms.example.org/dop?A=1", "Example project", 10)
+
+
+def test_http_error_whose_text_is_cut_is_still_a_wms_error(monkeypatch):
+    def refuse(request, timeout):
+        raise urllib.error.HTTPError(request.full_url, 404, "Not Found", {}, CutAnswer())
+    monkeypatch.setattr(wms_client.urllib.request, "urlopen", refuse)
+    with pytest.raises(WmsError, match="HTTP 404"):
+        wms_client.send_request("https://wms.example.org/dop?A=1", "Example project", 10)
+
+
 # --- decoding --------------------------------------------------------------------------
+
+def noisy_jpeg(tmp_path) -> bytes:
+    """An invented JPEG of random pixels, so that damage in its middle hits picture data."""
+    pixels = np.random.default_rng(1).integers(0, 256, (3, 256, 256), dtype=np.uint8)
+    memory = gdal.GetDriverByName("MEM").Create("", 256, 256, 3)
+    memory.WriteArray(pixels)
+    path = tmp_path / "noisy.jpg"
+    gdal.GetDriverByName("JPEG").CreateCopy(str(path), memory)
+    return path.read_bytes()
+
+
+def test_cut_off_jpeg_is_an_error(tmp_path):
+    whole = noisy_jpeg(tmp_path)
+    with pytest.raises(WmsError, match="the picture is damaged"):
+        wms_client.decode_image(whole[:len(whole) // 2], 256)
+
+
+def test_jpeg_damaged_in_the_middle_is_an_error(tmp_path):
+    """GDAL alone only warns here and hands over a partly wrong picture."""
+    whole = bytearray(noisy_jpeg(tmp_path))
+    assert wms_client.decode_image(bytes(whole), 256).shape == (3, 256, 256)
+    middle = len(whole) // 2
+    whole[middle:middle + 2000] = np.random.default_rng(2).bytes(2000)
+    with pytest.raises(WmsError, match="the picture is damaged"):
+        wms_client.decode_image(bytes(whole), 256)
+
 
 def test_jpeg_becomes_three_colour_bands(tmp_path):
     pixels = wms_client.decode_image(picture(tmp_path), 2000)
