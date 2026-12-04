@@ -113,7 +113,7 @@ Plan tiles from polygons, then fetch, georeference and save each tile.
 | Resume after a crash   | ✅ stored tiles (manifest row) are skipped and never overwritten ([0004](decisions/0004-scratch-archive-never-overwrite.md)) |
 | Safe writes            | ✅ `.tif.part` → checksum → rename → manifest row; a file without a row is set aside ([0004](decisions/0004-scratch-archive-never-overwrite.md)) |
 | WMS failures           | ✅ timeout and retries with backoff (settings `[wms]`); error answers with HTTP 200 recognised; error families per protocol ([0003](decisions/0003-error-families-per-protocol.md)) |
-| Domain types           | ✅ frozen dataclasses `Polygon`, `Tile`, `RawImage`, `GeoTIFF`, `RunReport` (+ `StateMismatch`, `TileFailure`) in `domain.py` |
+| Domain types           | ✅ frozen dataclasses `Polygon`, `Tile`, `RawImage`, `GeoTIFF`, `RunReport` (+ `StateMismatch`, `TileFailure`) in `shared_types.py` |
 | Command line           | ✅ `--dry-run`, `--real`, `--only <state>`, `--limit N` (see README) |
 | Prediction imagery     | ⬜ second tile plan in Module 1: tiles for a whole area instead of from polygons                                         |
 | Module 2 internals     | ⬜ chips, labels, dataset format for the model, split into training and validation                                       |

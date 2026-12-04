@@ -23,7 +23,7 @@ from typing import TypedDict
 from osgeo import ogr
 
 from woodsites.acquisition import grid
-from woodsites.acquisition.domain import Polygon, RunReport, StateMismatch, Tile
+from woodsites.acquisition.shared_types import Polygon, RunReport, StateMismatch, Tile
 
 # Make GDAL stop with an error where a problem happens (see acquisition/polygon_file.py).
 ogr.UseExceptions()

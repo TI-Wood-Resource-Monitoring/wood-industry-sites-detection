@@ -23,7 +23,7 @@ from osgeo import ogr
 
 from woodsites.acquisition import grid
 from woodsites.acquisition import tile_plan
-from woodsites.acquisition.domain import Polygon, StateMismatch, Tile
+from woodsites.acquisition.shared_types import Polygon, StateMismatch, Tile
 
 
 def square(minx, miny):

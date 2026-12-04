@@ -18,7 +18,7 @@ from osgeo import ogr
 
 from woodsites.acquisition import coordinator, grid, polygon_file
 from woodsites.acquisition.coordinator import ImageAcquisitionCoordinator
-from woodsites.acquisition.domain import (ImageSourceError, ImageStoreError, Polygon,
+from woodsites.acquisition.shared_types import (ImageSourceError, ImageStoreError, Polygon,
                                           PolygonSourceError, RawImage, StateMismatch)
 from woodsites.acquisition.settings import WmsService
 from woodsites.acquisition.wms_client import ImageSourcePicker, WmsClient

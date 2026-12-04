@@ -6,7 +6,7 @@
 coordinator only knows protocols, so it cannot catch the concrete error classes of the
 adapters (`WmsError`, `ArchiveError`, …) without depending on them.
 
-**Decision.** The error belongs to the agreement, like the methods. `domain.py` defines one
+**Decision.** The error belongs to the agreement, like the methods. `shared_types.py` defines one
 family per protocol: `PolygonSourceError`, `ImageSourceError`, `ImageStoreError`. Each
 concrete error is a member of its family (`PolygonFileError`, `WmsError`, `ArchiveError`).
 The coordinator handles the families:

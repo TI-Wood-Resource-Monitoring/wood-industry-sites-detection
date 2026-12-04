@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from woodsites.acquisition import main as main_module
-from woodsites.acquisition.domain import RunReport, TileFailure
+from woodsites.acquisition.shared_types import RunReport, TileFailure
 from woodsites.acquisition.settings import Settings, SettingsError
 
 SETTINGS = Settings(

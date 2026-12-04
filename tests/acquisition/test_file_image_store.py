@@ -17,7 +17,7 @@ from osgeo import gdal
 
 from woodsites.acquisition import file_image_store
 from woodsites.acquisition.coordinator import ImageStore
-from woodsites.acquisition.domain import RawImage, Tile
+from woodsites.acquisition.shared_types import RawImage, Tile
 from woodsites.acquisition.georeference import to_geotiff
 from woodsites.acquisition.file_image_store import (MANIFEST_COLUMNS, ArchiveError,
                                                     FileImageStore)

@@ -17,7 +17,7 @@ import pytest
 from osgeo import gdal
 
 from woodsites.acquisition import wms_client
-from woodsites.acquisition.domain import Tile
+from woodsites.acquisition.shared_types import Tile
 from woodsites.acquisition.settings import WmsService
 from woodsites.acquisition.wms_client import (ImageSourcePicker, TemporaryWmsError, WmsClient,
                                               WmsError)
@@ -385,6 +385,6 @@ def test_no_pause_when_set_to_0(tmp_path):
 
 
 def test_wms_errors_belong_to_the_image_source_family():
-    from woodsites.acquisition.domain import ImageSourceError
+    from woodsites.acquisition.shared_types import ImageSourceError
     assert issubclass(WmsError, ImageSourceError)
     assert issubclass(TemporaryWmsError, ImageSourceError)

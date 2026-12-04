@@ -11,7 +11,7 @@ store's job (file_image_store.py).
 import numpy as np
 
 from woodsites.acquisition import grid
-from woodsites.acquisition.domain import GeoTIFF, RawImage
+from woodsites.acquisition.shared_types import GeoTIFF, RawImage
 
 
 def empty_share(rgb: np.ndarray) -> float:

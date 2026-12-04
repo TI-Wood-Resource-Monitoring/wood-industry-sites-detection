@@ -39,7 +39,7 @@ from osgeo import gdal
 
 from woodsites.acquisition import grid
 from woodsites.acquisition.coordinator import ImageSource
-from woodsites.acquisition.domain import ImageSourceError, RawImage, Tile
+from woodsites.acquisition.shared_types import ImageSourceError, RawImage, Tile
 from woodsites.acquisition.georeference import empty_share
 from woodsites.acquisition.settings import WmsService
 

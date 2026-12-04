@@ -20,7 +20,7 @@ How a class fits a protocol: it has the listed methods with the listed inputs
 and outputs. It does not have to mention the protocol.
 
 Errors are part of the agreements too: each part raises an error of its own
-family (PolygonSourceError, ImageSourceError, ImageStoreError in domain.py).
+family (PolygonSourceError, ImageSourceError, ImageStoreError in shared_types.py).
 The coordinator handles and logs them; it never needs a concrete error class.
 """
 
@@ -29,7 +29,7 @@ import logging
 from pathlib import Path
 from typing import Protocol, runtime_checkable
 
-from woodsites.acquisition.domain import (GeoTIFF, ImageSourceError, ImageStoreError, Polygon,
+from woodsites.acquisition.shared_types import (GeoTIFF, ImageSourceError, ImageStoreError, Polygon,
                                           PolygonSourceError, RawImage, RunReport, TileFailure,
                                           Tile)
 from woodsites.acquisition.georeference import to_geotiff
@@ -53,7 +53,7 @@ class PolygonSource(Protocol):
         """Deliver all polygons that count.
 
         Input:  nothing. A source knows by itself where its polygons are.
-        Output: list of Polygon (see domain.py: new_id, land, shape, and
+        Output: list of Polygon (see shared_types.py: new_id, land, shape, and
                 site_id where the source has one).
 
         A source checks its own data. What it hands over can be used without

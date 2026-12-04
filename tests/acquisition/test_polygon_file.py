@@ -15,7 +15,7 @@ import unittest
 from osgeo import ogr, osr
 
 from woodsites.acquisition import polygon_file
-from woodsites.acquisition.domain import Polygon
+from woodsites.acquisition.shared_types import Polygon
 
 osr.UseExceptions()
 

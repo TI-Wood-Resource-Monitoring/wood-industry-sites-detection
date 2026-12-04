@@ -8,7 +8,7 @@
 
 import numpy as np
 
-from woodsites.acquisition.domain import RawImage, Tile
+from woodsites.acquisition.shared_types import RawImage, Tile
 from woodsites.acquisition.georeference import empty_share, to_geotiff
 
 

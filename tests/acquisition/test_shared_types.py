@@ -1,4 +1,4 @@
-# Unit tests for src/woodsites/acquisition/domain.py.
+# Unit tests for src/woodsites/acquisition/shared_types.py.
 #
 # Run all unit tests from the repository folder:
 #     python -m pytest                    (OSGeo4W Shell on Windows)
@@ -10,7 +10,7 @@ import numpy as np
 import pytest
 from osgeo import ogr
 
-from woodsites.acquisition.domain import (ImageSourceError, ImageStoreError, Polygon,
+from woodsites.acquisition.shared_types import (ImageSourceError, ImageStoreError, Polygon,
                                           PolygonSourceError, RawImage, RunReport,
                                           StateMismatch, Tile, TileFailure)
 from woodsites.acquisition.file_image_store import ArchiveError

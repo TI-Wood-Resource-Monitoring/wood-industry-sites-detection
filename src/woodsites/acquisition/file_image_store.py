@@ -36,7 +36,7 @@ from pathlib import Path
 from osgeo import gdal, osr
 
 from woodsites.acquisition import grid
-from woodsites.acquisition.domain import GeoTIFF, ImageStoreError, Tile
+from woodsites.acquisition.shared_types import GeoTIFF, ImageStoreError, Tile
 from woodsites.acquisition.states import STATES, state_code
 
 gdal.UseExceptions()

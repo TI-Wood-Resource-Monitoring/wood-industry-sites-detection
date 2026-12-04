@@ -25,7 +25,7 @@ from osgeo import ogr
 
 from woodsites.acquisition import grid
 from woodsites.acquisition import states
-from woodsites.acquisition.domain import Polygon, PolygonSourceError
+from woodsites.acquisition.shared_types import Polygon, PolygonSourceError
 
 # Without this line GDAL reports many problems only by handing back "nothing",
 # and the mistake shows up much later at a different place. With it, GDAL
@@ -132,7 +132,7 @@ def polygon_problems(polygon: Polygon) -> list[str]:
             polygon can be used.
 
     In the project's own file every polygon must have a site, although a
-    Polygon in general may come without one (domain.py).
+    Polygon in general may come without one (shared_types.py).
     """
     problems = []
     if polygon.new_id == "":
