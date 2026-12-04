@@ -24,7 +24,7 @@ import argparse
 import logging
 import sys
 
-from woodsites.acquisition.factory import chosen_archive, create_coordinator
+from woodsites.acquisition.factory import create_coordinator
 from woodsites.acquisition.keep_awake import keep_awake
 from woodsites.acquisition.logging_setup import configure_logging
 from woodsites.acquisition.settings import SettingsError, read_settings
@@ -87,7 +87,6 @@ def main(argv: list[str] | None = None) -> int:
     mode = "dry run" if args.dry_run else "fetch"
     logger.info("start: %s on the %s archive", mode, "REAL" if args.real else "scratch")
     logger.info("polygon file: %s", settings.polygons_gpkg)
-    logger.info("archive:      %s", chosen_archive(settings, args.real))
     logger.info("map servers:  %d in the server table", len(settings.services))
 
     try:

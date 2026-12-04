@@ -76,7 +76,6 @@ def test_dry_run_on_the_scratch_archive(stand_ins, caplog):
     assert stand_ins["coordinator"].runs == [{"dry_run": True, "limit": None, "only": None}]
     assert stand_ins["awake"] == []                       # a dry run does not keep Windows awake
     assert "start: dry run on the scratch archive" in caplog.text
-    assert "scratch_archive" in caplog.text
 
 
 def test_real_reaches_the_factory(stand_ins, caplog):

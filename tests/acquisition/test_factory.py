@@ -7,10 +7,11 @@
 # The settings are invented and their paths and addresses do not exist:
 # building the parts must open nothing and send nothing.
 
+import logging
 from pathlib import Path
 
 from woodsites.acquisition.coordinator import ImageAcquisitionCoordinator
-from woodsites.acquisition.factory import chosen_archive, create_coordinator
+from woodsites.acquisition.factory import create_coordinator
 from woodsites.acquisition.file_image_store import FileImageStore
 from woodsites.acquisition.polygon_file import PolygonFile
 from woodsites.acquisition.settings import Settings, WmsService
@@ -76,7 +77,12 @@ def test_real_archive_only_when_asked():
     assert store.archive == Path("not_there/real_archive")
 
 
-def test_chosen_archive():
-    """The one place that decides which archive a run works with."""
-    assert chosen_archive(SETTINGS, real=False) == Path("not_there/scratch_archive")
-    assert chosen_archive(SETTINGS, real=True) == Path("not_there/real_archive")
+def test_the_chosen_archive_is_logged(caplog):
+    caplog.set_level(logging.INFO)
+    create_coordinator(SETTINGS, real=False)
+    assert "scratch_archive" in caplog.text
+    assert "real_archive" not in caplog.text
+    caplog.clear()
+    create_coordinator(SETTINGS, real=True)
+    assert "real_archive" in caplog.text
+    assert "scratch_archive" not in caplog.text
