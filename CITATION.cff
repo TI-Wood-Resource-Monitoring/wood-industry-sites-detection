@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "wood-industry-sites-detection: Automated detection of wood industry sites using remote sensing and machine learning"
+authors:
+  - family-names: Glasenapp
+    given-names: Sebastian
+    affiliation: "Thünen Institute of Forestry"
+  - family-names: Lagrain
+    given-names: Nick
+    affiliation: "Thünen Institute of Forestry"
+repository-code: "https://github.com/TI-Wood-Resource-Monitoring/wood-industry-sites-detection"
+license: MIT
+date-released: "2026-11-05"
+keywords:
+  - remote sensing
+  - machine learning
+  - object detection
+  - wood industry
+  - Germany
