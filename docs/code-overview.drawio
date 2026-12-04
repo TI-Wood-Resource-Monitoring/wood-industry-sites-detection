@@ -1,0 +1,244 @@
+<mxfile host="woodsites">
+  <diagram id="overview" name="acquisition-files">
+    <mxGraphModel dx="2000" dy="1600" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="2300" pageHeight="1600" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" value="Code overview: Module 1 &amp;#183; Acquisition, file by file" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=36;" vertex="1" parent="1">
+          <mxGeometry x="0" y="-10" width="1400" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="subtitle" value="Every program file of &lt;b&gt;src/woodsites/acquisition/&lt;/b&gt;, its role and its build state. State: Module 1 built and checked (steps R1-R10, code review 3 Dec 2026). Roles and colours as in code-architecture.drawio." style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="0" y="50" width="1500" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="mod1" value="Module 1 &amp;#183; Acquisition &amp;#183; src/woodsites/acquisition/" style="rounded=1;arcSize=1;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#6C8EBF;dashed=1;strokeWidth=2;verticalAlign=top;align=right;spacingRight=12;spacingTop=2;fontStyle=1;fontSize=14;fontColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="-16" y="110" width="1556" height="1000" as="geometry" />
+        </mxCell>
+        <mxCell id="ph1" value="Phase 1 &amp;#183; Setup (once)" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#BBBBBB;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=16;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="0" y="140" width="1520" height="250" as="geometry" />
+        </mxCell>
+        <mxCell id="ph2" value="Phase 2 &amp;#183; Execution (per run)" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#BBBBBB;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=16;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="0" y="410" width="1520" height="680" as="geometry" />
+        </mxCell>
+        <mxCell id="main" value="&lt;b&gt;main.py&lt;/b&gt;&lt;br&gt;&lt;i&gt;entry point&lt;/i&gt;&lt;br&gt;main(): reads options&lt;br&gt;--dry-run --limit --only --real&lt;br&gt;logs unexpected crashes&lt;br&gt;+ __main__.py, keep_awake.py&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="ellipse;whiteSpace=wrap;html=1;fontSize=13;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="20" y="200" width="230" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="settings" value="&lt;b&gt;settings.py&lt;/b&gt; &lt;i&gt;&amp;#183; config&lt;/i&gt;&lt;br&gt;Settings, WmsService (frozen dataclasses)&lt;br&gt;read_settings(), SettingsError&lt;br&gt;checks both files at the door&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="shape=document;boundedLbl=1;size=0.15;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="310" y="190" width="270" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="cfg" value="&lt;b&gt;configs/config.toml&lt;/b&gt;&lt;br&gt;paths, log_file, log_overwrite&lt;br&gt;git-ignored" style="shape=document;boundedLbl=1;size=0.15;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="640" y="170" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="svc" value="&lt;b&gt;configs/wms_services.toml&lt;/b&gt;&lt;br&gt;one entry per WMS service&lt;br&gt;private, git-ignored" style="shape=document;boundedLbl=1;size=0.15;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="640" y="270" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="fac" value="&lt;b&gt;factory.py&lt;/b&gt; &lt;i&gt;&amp;#183; factory&lt;/i&gt;&lt;br&gt;create_coordinator(settings, real)&lt;br&gt;builds every object once:&lt;br&gt;12 WmsClients + picker, store,&lt;br&gt;chooses scratch or real archive&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#FFE0C7;strokeColor=#D79B00;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="200" width="270" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="logset" value="&lt;b&gt;logging_setup.py&lt;/b&gt; &lt;i&gt;&amp;#183; cross-cutting&lt;/i&gt;&lt;br&gt;configure_logging(log_file, overwrite)&lt;br&gt;console INFO, file DEBUG&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#EEEEEE;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="20" y="460" width="230" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="logs" value="&lt;b&gt;logs/acquisition.log&lt;/b&gt;&lt;br&gt;git-ignored" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fontSize=13;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="600" width="190" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="domain" value="&lt;b&gt;shared_types.py&lt;/b&gt; &lt;i&gt;&amp;#183; model / DTO&lt;/i&gt;&lt;br&gt;Polygon, Tile &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;RunReport, StateMismatch, TileFailure &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;error families per protocol &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;RawImage &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;GeoTIFF &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;i&gt;passed between all files; no arrows&lt;/i&gt;&lt;br&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#EEEEEE;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="20" y="720" width="230" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="coord" value="&lt;b&gt;coordinator.py&lt;/b&gt; &lt;i&gt;&amp;#183; coordinator&lt;/i&gt;&lt;br&gt;&lt;b&gt;ImageAcquisitionCoordinator&lt;/b&gt;&lt;br&gt;run() &amp;#8594; RunReport&lt;br&gt;&lt;br&gt;&amp;#9450; read polygons, plan tiles,&lt;br&gt;    compare with stored tiles&lt;br&gt;    (--dry-run stops here and says&lt;br&gt;    how many tiles it would fetch)&lt;br&gt;per tile:&lt;br&gt;&amp;#9312; fetch &amp;#183; &amp;#9313; georeference &amp;#183; &amp;#9314; save&lt;br&gt;a failed tile: logged, next tile;&lt;br&gt;3 in a row: state given up for the run;&lt;br&gt;store error: run stops&lt;br&gt;&lt;br&gt;the three protocols and their&lt;br&gt;error families: in this file / shared_types.py&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#DAE8FC;strokeColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="300" y="560" width="270" height="400" as="geometry" />
+        </mxCell>
+        <mxCell id="p_poly" value="&lt;b&gt;Protocol PolygonSource&lt;/b&gt;&lt;br&gt;read_polygons() &amp;#8594; list[Polygon]&lt;br&gt;&lt;i&gt;in coordinator.py&lt;/i&gt;&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#333333;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="640" y="450" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="tile_plan" value="&lt;b&gt;tile_plan.py&lt;/b&gt; &lt;i&gt;&amp;#183; function&lt;/i&gt;&lt;br&gt;plan_tiles(polygons) &amp;#8594; {tile id: Tile}&lt;br&gt;chips_touching, majority_land, ...&lt;br&gt;tiles_to_fetch, state_mismatches,&lt;br&gt;stored_not_planned&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#D5E8D4;strokeColor=#82B366;" vertex="1" parent="1">
+          <mxGeometry x="640" y="560" width="250" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="p_img" value="&lt;b&gt;Protocol ImageSource&lt;/b&gt;&lt;br&gt;fetch(tile) &amp;#8594; RawImage&lt;br&gt;&lt;i&gt;in coordinator.py&lt;/i&gt;&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#333333;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="640" y="690" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="georef" value="&lt;b&gt;georeference.py&lt;/b&gt; &lt;i&gt;&amp;#183; function&lt;/i&gt;&lt;br&gt;to_geotiff(raw) &amp;#8594; GeoTIFF&lt;br&gt;georeference, empty share&lt;br&gt;pure: writes no file&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#D5E8D4;strokeColor=#82B366;" vertex="1" parent="1">
+          <mxGeometry x="640" y="805" width="250" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="p_store" value="&lt;b&gt;Protocol ImageStore&lt;/b&gt;&lt;br&gt;stored_tiles() &amp;#8594; {tile id: state} &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;save(GeoTIFF) &amp;#8594; path &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;i&gt;in coordinator.py&lt;/i&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#333333;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="640" y="920" width="250" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="grid" value="&lt;b&gt;grid.py&lt;/b&gt; &lt;i&gt;&amp;#183; function&lt;/i&gt;&lt;br&gt;tile_id, tile_bounds, chip_bounds,&lt;br&gt;tiles_under_chip, chips_near_box&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#D5E8D4;strokeColor=#82B366;" vertex="1" parent="1">
+          <mxGeometry x="940" y="565" width="240" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="states" value="&lt;b&gt;states.py&lt;/b&gt; &lt;i&gt;&amp;#183; function&lt;/i&gt;&lt;br&gt;STATES table, state_code()&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#D5E8D4;strokeColor=#82B366;" vertex="1" parent="1">
+          <mxGeometry x="1250" y="565" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="pfile" value="&lt;b&gt;polygon_file.py&lt;/b&gt; &lt;i&gt;&amp;#183; repository&lt;/i&gt;&lt;br&gt;&lt;b&gt;PolygonFile&lt;/b&gt;.read_polygons()&lt;br&gt;rule: triage A/B or dop20_neu&lt;br&gt;checks every field&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#FFF2CC;strokeColor=#D6B656;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="440" width="270" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="wms" value="&lt;b&gt;wms_client.py&lt;/b&gt; &lt;i&gt;&amp;#183; adapter&lt;/i&gt;&lt;br&gt;&lt;b&gt;WmsClient&lt;/b&gt;: one per service,&lt;br&gt;GetMap, error texts, retries, decoding &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;damaged or empty picture = failed tile &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;ImageSourcePicker&lt;/b&gt;: picks the&lt;br&gt;client for a tile's state &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#FFF2CC;strokeColor=#D6B656;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="670" width="270" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="store" value="&lt;b&gt;file_image_store.py&lt;/b&gt; &lt;i&gt;&amp;#183; repository&lt;/i&gt;&lt;br&gt;&lt;b&gt;FileImageStore&lt;/b&gt;&lt;br&gt;stored_tiles(): reads manifest.csv &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;save(): .part &amp;#8594; rename, + manifest row &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;second try after a drive or file error &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=#FFF2CC;strokeColor=#D6B656;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="910" width="270" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="gpkg" value="&lt;b&gt;polygon GeoPackage&lt;/b&gt;&lt;br&gt;drawn by hand in QGIS&lt;br&gt;path in config.toml" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fontSize=13;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1580" y="440" width="230" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="srv" value="&lt;b&gt;WMS servers&lt;/b&gt;&lt;br&gt;12 state services&lt;br&gt;(later: BKG, LGLN COG)" style="ellipse;shape=cloud;whiteSpace=wrap;html=1;fontSize=13;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1580" y="670" width="230" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="arch" value="&lt;b&gt;image archive&lt;/b&gt;&lt;br&gt;&amp;lt;state&amp;gt;/&amp;lt;tile_id&amp;gt;.tif&lt;br&gt;+ manifest.csv (27 columns)&lt;br&gt;scratch archive unless --real" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fontSize=13;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1580" y="900" width="230" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="e_main_set" value="read_settings()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.4;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="main" target="settings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_cfg_set" value="read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.3;entryDx=0;entryDy=0;" edge="1" parent="1" source="cfg" target="settings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_svc_set" value="read" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.8;entryDx=0;entryDy=0;" edge="1" parent="1" source="svc" target="settings">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_main_log" value="configure_logging()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="main" target="logset">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_log_file" value="writes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="logset" target="logs">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_main_fac" value="create_coordinator(settings, real)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="main" target="fac">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_main_run" value="run() &amp;#8594; RunReport" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.9;exitY=0.85;exitDx=0;exitDy=0;entryX=0.3;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="main" target="coord">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fac_coord" value="creates (injects the 3 parts)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;dashed=1;exitX=0.1;exitY=1;exitDx=0;exitDy=0;entryX=0.8;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="fac" target="coord">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fac_pf" value="creates" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;dashed=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="fac" target="pfile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fac_wms" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;dashed=1;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=1;entryY=0.2;entryDx=0;entryDy=0;" edge="1" parent="1" source="fac" target="wms">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_fac_store" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;dashed=1;exitX=1;exitY=0.9;exitDx=0;exitDy=0;entryX=1;entryY=0.15;entryDx=0;entryDy=0;" edge="1" parent="1" source="fac" target="store">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_poly" value="&amp;#9450; read_polygons()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="coord" target="p_poly">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_plan" value="&amp;#9450; plan_tiles()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.12;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="coord" target="tile_plan">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_img" value="&amp;#9312; fetch(tile)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="coord" target="p_img">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_geo" value="&amp;#9313; to_geotiff()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.85;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="coord" target="georef">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_c_store" value="&amp;#9450; stored_tiles() &amp;#183; &amp;#9314; save()" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="coord" target="p_store">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_poly" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="pfile" target="p_poly">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_img" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="wms" target="p_img">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="i_store" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=none;exitX=0;exitY=0.5;exitDx=0;exitDy=0;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="store" target="p_store">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_plan_grid" value="uses" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="tile_plan" target="grid">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pf_states" value="uses" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=0.85;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="pfile" target="states">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_pf_gpkg" value="reads (GDAL)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="pfile" target="gpkg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_wms_srv" value="GetMap" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.6;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="wms" target="srv">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e_store_arch" value="reads / appends" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;exitX=1;exitY=0.6;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="store" target="arch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="ph3" value="Other modules (not built) &amp;#183; src/woodsites/" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#BBBBBB;dashed=1;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=16;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="-16" y="1140" width="1840" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="m2" value="&lt;b&gt;preparation/&lt;/b&gt;&lt;br&gt;Module 2: chips and labels,&lt;br&gt;model-neutral (proposal)" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#999999;dashed=1;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="20" y="1190" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="m3" value="&lt;b&gt;training/&lt;/b&gt;&lt;br&gt;Module 3: trains a model&lt;br&gt;(Detector protocol, proposal)" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#999999;dashed=1;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1190" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="m4" value="&lt;b&gt;prediction/&lt;/b&gt;&lt;br&gt;Module 4: detections&lt;br&gt;fixed result layout (proposal)" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#999999;dashed=1;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="620" y="1190" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="m5" value="&lt;b&gt;review/&lt;/b&gt;&lt;br&gt;Module 5: people confirm&lt;br&gt;or reject detections" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#999999;dashed=1;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="920" y="1190" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="mq" value="&lt;b&gt;manual_qgis_helpers/&lt;/b&gt;&lt;br&gt;QGIS helpers for drawing&lt;br&gt;polygons; own folder,&lt;br&gt;not a pipeline module" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=left;verticalAlign=top;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#999999;dashed=1;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="1220" y="1190" width="260" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="proc" value="&lt;b&gt;data/processed/, weights/,&lt;br&gt;results/, review/&lt;/b&gt;" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;size=12;fontSize=13;fillColor=#FFFFFF;strokeColor=#999999;dashed=1;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="1580" y="1185" width="230" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="e_arch_m2" value="Module 2 reads the archive" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=12;labelBackgroundColor=#FFFFFF;endArrow=block;endFill=1;strokeColor=#999999;dashed=1;fontColor=#888888;exitX=0.3;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="arch" target="m2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="tests" value="&lt;b&gt;tests/acquisition/&lt;/b&gt; &amp;#183; pytest, invented data only&lt;br&gt;one test file per program file&lt;br&gt;&lt;br&gt;&lt;b&gt;test_grid.py&lt;/b&gt; &amp;#8594; grid.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_states.py&lt;/b&gt; &amp;#8594; states.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_tile_plan.py&lt;/b&gt; &amp;#8594; tile_plan.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_polygon_file.py&lt;/b&gt; &amp;#8594; polygon_file.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_coordinator.py&lt;/b&gt; &amp;#8594; coordinator.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt; (stand-ins, caplog)&lt;br&gt;&lt;b&gt;test_settings.py&lt;/b&gt; &amp;#8594; settings.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt; (+ example files)&lt;br&gt;&lt;b&gt;test_local_data.py&lt;/b&gt; &amp;#8594; real settings + polygon file &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt; (skips without data)&lt;br&gt;&lt;b&gt;test_shared_types.py&lt;/b&gt; &amp;#8594; shared_types.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_logging_setup.py&lt;/b&gt; &amp;#8594; logging_setup.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_file_image_store.py&lt;/b&gt; &amp;#8594; file_image_store.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_factory.py&lt;/b&gt; &amp;#8594; factory.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_main.py&lt;/b&gt; &amp;#8594; main.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;b&gt;test_wms_client.py&lt;/b&gt; &amp;#8594; wms_client.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt; (offline)&lt;br&gt;&lt;b&gt;test_georeference.py&lt;/b&gt; &amp;#8594; georeference.py &amp;#183; &lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt;&lt;br&gt;&lt;br&gt;Run: &lt;b&gt;python -m pytest&lt;/b&gt; and &lt;b&gt;python -m mypy&lt;/b&gt;&lt;br&gt;State 3 Dec 2026: 270 passed, mypy clean&lt;br&gt;live check: 12 servers, pictures identical to the archive&lt;br&gt;save check: 12 tiles into scratch, identical to the archive&lt;br&gt;check B: ALL PASS (plan = old plan = archive, 630 tiles)" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#BBBBBB;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1880" y="110" width="430" height="470" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_frame" value="Roles &amp;amp; colours" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#BBBBBB;verticalAlign=top;align=left;spacingLeft=12;spacingTop=6;fontStyle=1;fontSize=16;fontColor=#555555;" vertex="1" parent="1">
+          <mxGeometry x="1880" y="600" width="430" height="520" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s0" value="&lt;b&gt;Factory&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;spacingTop=4;fillColor=#FFE0C7;strokeColor=#D79B00;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="640" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t0" value="builds all objects once and wires them together" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="640" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s1" value="&lt;b&gt;Coordinator&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;spacingTop=4;fillColor=#DAE8FC;strokeColor=#6C8EBF;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="692" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t1" value="controls the order of steps; knows only protocols" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="692" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s2" value="&lt;b&gt;Function&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;spacingTop=4;fillColor=#D5E8D4;strokeColor=#82B366;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="744" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t2" value="logic: pure in &amp;#8594; out, no file or network" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="744" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s3" value="&lt;b&gt;Adapter / repository&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;spacingTop=4;fillColor=#FFF2CC;strokeColor=#D6B656;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="796" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t3" value="I/O: reads or writes disk, asks servers" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="796" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s4" value="&lt;b&gt;Protocol&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#333333;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="848" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t4" value="contract: describes methods, contains no code" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="848" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s5" value="&lt;b&gt;Config&lt;/b&gt;" style="shape=document;boundedLbl=1;size=0.15;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;fillColor=#FFFFFF;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="900" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t5" value="settings file or settings code" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="900" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s6" value="&lt;b&gt;Cross-cutting&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;spacingTop=4;fillColor=#EEEEEE;strokeColor=#999999;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="952" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t6" value="used everywhere: logging, shared types" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="952" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_s7" value="&lt;b&gt;later&lt;/b&gt;" style="rounded=1;whiteSpace=wrap;html=1;fontSize=13;align=center;verticalAlign=middle;spacingLeft=8;spacingTop=4;fillColor=none;strokeColor=#999999;dashed=1;fontColor=#888888;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="1004" width="140" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_t7" value="not built, not part of Module 1" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=middle;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="2045" y="1004" width="255" height="42" as="geometry" />
+        </mxCell>
+        <mxCell id="lg_arrows" value="&amp;#8594; solid: calls &amp;#183; &amp;#8674; dashed: creates&lt;br&gt;line without arrowhead: implements protocol&lt;br&gt;&lt;font color=&quot;#2E7D32&quot;&gt;&lt;b&gt;&amp;#10004; built&lt;/b&gt;&lt;/font&gt; exists &amp;#183; &lt;font color=&quot;#B85450&quot;&gt;&lt;b&gt;planned &amp;#183; Rn&lt;/b&gt;&lt;/font&gt; arrives in build step n" style="text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1895" y="1060" width="410" height="60" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

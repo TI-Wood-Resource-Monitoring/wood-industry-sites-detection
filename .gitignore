@@ -229,6 +229,8 @@ __marimo__/
 # --- Local only -------------------------------------------------------------
 # your real paths (template: configs/config.example.toml)
 configs/config.toml
+# private table of the map servers (template: configs/wms_services.example.toml)
+configs/wms_services.toml
 # credentials (WMS account and password): never committed
 /authentification/
 # log files of all modules
