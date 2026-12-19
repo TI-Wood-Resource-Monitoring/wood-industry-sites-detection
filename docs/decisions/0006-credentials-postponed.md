@@ -1,6 +1,6 @@
 # 0006 · Credentials only when a service needs them
 
-**Date:** 2026-11-30 · **Status:** decided by the project owner; to be confirmed with the supervisor
+**Date:** 2026-11-30 · **Status:** decided; confirmed in the review of pull request #11 (2026-12-16)
 
 **Context.** The concept plans an account and password per WMS service in a git-ignored
 folder `authentification/`, read into `Settings`. None of the services used so far needs

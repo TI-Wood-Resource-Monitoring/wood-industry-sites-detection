@@ -1,6 +1,6 @@
 # 0003 · One error family per protocol; the coordinator handles them
 
-**Date:** 2026-11-30 · **Status:** decided by the project owner; to be confirmed with the supervisor
+**Date:** 2026-11-30 · **Status:** decided; confirmed in the review of pull request #11 (2026-12-16)
 
 **Context.** The concept says "adapters raise, the coordinator handles and logs". But the
 coordinator only knows protocols, so it cannot catch the concrete error classes of the
