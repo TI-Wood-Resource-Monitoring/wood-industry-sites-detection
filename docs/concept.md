@@ -25,7 +25,7 @@ If this document and those two disagree, those two apply. Decisions marked ✅ a
 
 | Module           | Package              | Reads                                             | Writes                                                       | State   |
 | ---------------- | -------------------- | ------------------------------------------------- | ------------------------------------------------------------ | ------- |
-| 1 · Acquisition | `src/acquisition/` | polygon GeoPackage, WMS server                    | `data/raw/images/*.tif`, `data/raw/metadata.db`          | planned |
+| 1 · Acquisition | `src/acquisition/` | polygon GeoPackage, WMS server                    | `data/raw/images/<state>/*.tif`, `data/raw/images/manifest.csv` | planned |
 | 2 · Preparation | `src/preparation/` | `data/raw/`                                     | `data/processed/training/`, `data/processed/prediction/` | later   |
 | 3 · Training    | `src/training/`    | `data/processed/training/`                      | `data/weights/`                                            | later   |
 | 4 · Prediction  | `src/prediction/`  | `data/processed/prediction/`, `data/weights/` | `data/results/`                                            | later   |
@@ -43,8 +43,9 @@ Each module is a separate program with its own `main`, factory and coordinator (
 data/
 ├── raw/                  output of module 1
 │   ├── geopkg/           polygon GeoPackage, drawn by hand
-│   ├── images/           GeoTIFF tiles (*.tif only)
-│   └── metadata.db       image ↔ polygon, meta info
+│   └── images/           the image archive (layout: contracts/manifest.md)
+│       ├── manifest.csv  one row per stored tile: tile ↔ sites, meta info (a database later)
+│       └── <state>/      one subfolder per federal state (BB, BW, …) with the GeoTIFF tiles (*.tif)
 ├── processed/            output of module 2, in the format the model needs
 │   ├── training/
 │   └── prediction/
@@ -75,7 +76,7 @@ Plan tiles from polygons, then fetch, georeference and save each tile.
 | ⓪   | `plan_tiles(polygons)`: filter polygons, index chips, chips in polygons, chips in tiles | `tile_list`                                        |
 | ①   | per tile: `fetch(tile)` via `ImageSource`                                             | `RawImage`                                         |
 | ②   | `to_geotiff(raw)`                                                                       | `GeoTIFF`                                          |
-| ③   | `save(geotiff)` via `ImageStore`                                                      | file in `data/raw/images/`, row in `metadata.db` |
+| ③   | `save(geotiff)` via `ImageStore`                                                      | file in `data/raw/images/<state>/`, row in `manifest.csv` |
 
 ### Components
 
@@ -88,7 +89,7 @@ Plan tiles from polygons, then fetch, georeference and save each tile.
 | function    | `plan_tiles()`, `to_geotiff()`                 | tile planning; georeferencing                                            |
 | repository  | `PolygonFile`                                    | reads the GeoPackage, technical checks                                   |
 | adapter     | `WmsClient`                                      | WMS `GetMap` over HTTP, one per service; receives URL, account and password at creation; sends auth per request, never in the URL or log |
-| repository  | `FileImageStore`                                 | writes GeoTIFF files and `metadata.db` rows                            |
+| repository  | `FileImageStore`                                 | writes GeoTIFF files and `manifest.csv` rows                           |
 
 ## 3.2 Module 2 · Preparation (work in progress)
 
@@ -172,7 +173,7 @@ A dataset has a model-neutral part (chip pictures, an index of chips and labels 
 - **GeoTIFF:** an image file with embedded georeference.
 - **GeoPackage:** an SQLite-based file format for vector data.
 - **WMS / GetMap:** a web service that renders a requested map rectangle as an image.
-- **`metadata.db`:** links each image to its polygons and holds its meta info.
+- **`manifest.csv`:** one row per stored tile; links each tile to its sites and holds its meta info. It lies in the image archive and is planned to become a database (`metadata.db`) later.
 - **`RunReport`:** the result of one run (fetched, skipped, failed).
 - **Weights:** the trained model, i.e. the output of training and the input of prediction.
 - **Results:** detections produced by prediction, before review.

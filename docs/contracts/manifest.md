@@ -13,9 +13,9 @@ the same commit.
 | Where | the folder named `archive` in `configs/config.toml` (trial runs: `archive_scratch`) |
 
 In the folder layout of [`../concept.md`](../concept.md) §2 the archive is `data/raw/images/`
-(the value in `configs/config.example.toml`). Two differences to the picture there: the
-tiles lie in one subfolder per federal state, and `manifest.csv` lies inside the folder and
-takes the place of `metadata.db` ([decision 0002](../decisions/0002-manifest-csv-instead-of-database.md)).
+(the value in `configs/config.example.toml`), with `manifest.csv` and the subfolders per
+federal state inside it, as shown there. `manifest.csv` takes the place of the planned
+`metadata.db` for now ([decision 0002](../decisions/0002-manifest-csv-instead-of-database.md)).
 Because the path is a setting, the archive can also lie outside the repository folder, for
 example on another drive.
 
