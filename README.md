@@ -61,7 +61,7 @@ wood-industry-sites-detection/
 └── README.md                   # Project documentation
 ```
 
-All modules live in one package `woodsites`; see [docs/decisions/0001](docs/decisions/0001-one-package-shared-code.md).
+All modules live in one package. It is installed under the name `woodsites-detection` and is called `woodsites` in the code (`import woodsites…`, `python -m woodsites.acquisition`); see [docs/decisions/0001](docs/decisions/0001-one-package-shared-code.md) and [0008](docs/decisions/0008-installed-name-woodsites-detection.md).
 
 ---
 

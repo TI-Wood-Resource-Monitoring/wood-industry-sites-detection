@@ -13,6 +13,7 @@ one, not by editing it silently.
 | [0005](0005-flight-date-not-recorded.md) | The flight date is not recorded for now | 2026-11-30 |
 | [0006](0006-credentials-postponed.md) | Credentials only when a service needs them | 2026-11-30 |
 | [0007](0007-domain-renamed-shared-types.md) | `domain.py` is renamed to `shared_types.py` | 2026-12-04 |
+| [0008](0008-installed-name-woodsites-detection.md) | The package is installed as `woodsites-detection`; in the code it is `woodsites` | 2026-12-19 |
 
 The architecture these decisions fit into: [`../concept.md`](../concept.md),
 [`../oop-roles.md`](../oop-roles.md); the archive: [`../contracts/manifest.md`](../contracts/manifest.md).
